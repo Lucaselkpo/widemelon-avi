@@ -1,0 +1,99 @@
+name: WideMelon AVI - Windows x64
+
+on:
+  push:
+    branches:
+      - feature/avi-recorder
+    paths:
+      - 'recording/**'
+      - '.github/workflows/build-avi-windows.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'recording/**'
+      - '.github/workflows/build-avi-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-avi:
+    name: Compilar AVI en Windows
+    runs-on: windows-2025
+    timeout-minutes: 180
+    env:
+      VCPKG_BINARY_SOURCES: clear
+      VCPKG_MAX_CONCURRENCY: 3
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Obtener codigo
+        uses: actions/checkout@v6
+
+      - name: Preparar Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Preparar Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Aplicar parche AVI verificado
+        run: |
+          python recording/apply_avi_patch.py
+          test -f src/frontend/qt_sdl/FrameRecorder.cpp
+          test -f src/frontend/qt_sdl/AviWriter.cpp
+
+      - name: Activar Visual Studio
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Probar generador AVI RGB24
+        run: |
+          clang++ -std=c++17 -O2 tests/avi_writer_smoke.cpp \
+            src/frontend/qt_sdl/AviWriter.cpp -o avi_writer_smoke.exe
+          ./avi_writer_smoke.exe avi_writer_smoke.avi
+
+      - name: Obtener vcpkg fijado por WideMelon
+        uses: actions/checkout@v6
+        with:
+          repository: microsoft/vcpkg
+          ref: 9b965a116838c6cdcd36bca60d1b81b030c8ab8d
+          path: .deps/vcpkg
+
+      - name: Configurar WideMelon x64
+        run: |
+          cmake --preset release-windows-x86_64 -B build/native \
+            -DVCPKG_ROOT="$GITHUB_WORKSPACE/.deps/vcpkg" \
+            -DUSE_RECOMMENDED_TRIPLETS=OFF \
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static-release \
+            -DVCPKG_HOST_TRIPLET=x64-windows-static-release \
+            -DENABLE_LTO_RELEASE=OFF
+
+      - name: Compilar emulador
+        run: cmake --build build/native --parallel 3
+
+      - name: Verificar ejecutable y preparar entrega
+        run: |
+          test -s build/native/widemelon.exe
+          mkdir -p output
+          cp build/native/widemelon.exe output/WideMelon-1.0.4-AVI-Windows-x86_64.exe
+          cat > output/LEEME.txt <<'TXT'
+          WideMelon 1.0.4 experimental - grabador AVI sin compresion.
+          Menu File > Record uncompressed AVI...
+          Opciones: pantalla superior, inferior o ambas.
+          Solo video (sin audio). No sustituir tu version original.
+          Es una compilacion experimental; falta validar la captura con Winx Rockstars.
+          TXT
+
+      - name: Publicar ejecutable descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: WideMelon-1.0.4-AVI-Windows-x86_64
+          path: output/
+          if-no-files-found: error
+          retention-days: 14
