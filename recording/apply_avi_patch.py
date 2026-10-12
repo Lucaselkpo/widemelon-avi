@@ -17,4 +17,12 @@ patch = root / "recording" / "avi_patch.generated.patch"
 patch.write_bytes(patch_bytes)
 subprocess.run(["git", "apply", "--check", str(patch)], cwd=root, check=True)
 subprocess.run(["git", "apply", str(patch)], cwd=root, check=True)
+
+# La API EmuThread::isRenderingNewFrame() no existe en WideMelon 1.0.4.
+# EmuInstance::drawScreen se invoca despues de cada RunFrame de la emulacion.
+screen = root / "src" / "frontend" / "qt_sdl" / "Screen.cpp"
+source = screen.read_text(encoding="utf-8")
+wrong_api = "emuThread->isRenderingNewFrame()"
+assert source.count(wrong_api) == 1, "No se encontro el punto de captura AVI esperado"
+screen.write_text(source.replace(wrong_api, "emuThread->emuIsRunning()"), encoding="utf-8")
 print("Parche AVI aplicado correctamente; cambios sin confirmar en git.")
