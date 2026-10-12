@@ -371,6 +371,12 @@ MainWindow::MainWindow(int id, EmuInstance* inst, QWidget* parent) :
 
             menu->addSeparator();
 
+            actStartFrameRecording = menu->addAction("Record uncompressed AVI...");
+            connect(actStartFrameRecording, &QAction::triggered, this, &MainWindow::onStartFrameRecording);
+            actStopFrameRecording = menu->addAction("Stop AVI recording");
+            connect(actStopFrameRecording, &QAction::triggered, this, &MainWindow::onStopFrameRecording);
+            actStopFrameRecording->setEnabled(false);
+            menu->addSeparator();
             actQuit = menu->addAction("Quit");
             connect(actQuit, &QAction::triggered, this, &MainWindow::onQuit);
             actQuit->setShortcut(QKeySequence(QKeySequence::StandardKey::Quit));
@@ -708,6 +714,8 @@ MainWindow::MainWindow(int id, EmuInstance* inst, QWidget* parent) :
         actReset->setEnabled(false);
         actStop->setEnabled(false);
         actFrameStep->setEnabled(false);
+        actStartFrameRecording->setEnabled(false);
+        actStopFrameRecording->setEnabled(false);
 
         //actDateTime->setEnabled(true);
         actPowerManagement->setEnabled(false);
@@ -782,6 +790,7 @@ MainWindow::MainWindow(int id, EmuInstance* inst, QWidget* parent) :
 
 MainWindow::~MainWindow()
 {
+    frameRecorder.stop();
     if (hasMenu)
     {
         delete[] actScreenAspectTop;
@@ -2535,6 +2544,67 @@ void MainWindow::onScreenEmphasisToggled()
     emit screenLayoutChange();
 }
 
+void MainWindow::onStartFrameRecording()
+{
+    if (windowID != 0 || !hasOGL || !emuThread->emuIsActive() ||
+        emuInstance->getGlobalConfig().GetInt("3D.Renderer") == renderer3D_Software)
+    {
+        QMessageBox::warning(this, "WideMelon AVI recording",
+            "AVI recording requires an active ROM, the primary window and the OpenGL 3D renderer.\n"
+            "Select OpenGL in Video settings before recording.");
+        return;
+    }
+
+    // Pause while choosing the scope and output file. This ensures recording
+    // starts exactly at the next emulated frame, not halfway through a dialog.
+    emuThread->emuPause();
+    const QStringList options = {"Top screen (widescreen)", "Bottom screen (4:3)",
+                                  "Both screens (vertical)"};
+    bool accepted = false;
+    const QString choice = QInputDialog::getItem(this, "Record uncompressed AVI",
+        "Which Nintendo DS screen should be recorded?", options, 0, false, &accepted);
+    if (!accepted)
+    {
+        emuThread->emuUnpause();
+        return;
+    }
+    const QString filename = QFileDialog::getSaveFileName(this,
+        "Save lossless AVI recording", QDir::homePath() + "/widemelon_capture.avi",
+        "Uncompressed AVI (*.avi)");
+    if (filename.isEmpty())
+    {
+        emuThread->emuUnpause();
+        return;
+    }
+    const int scale = std::clamp(emuInstance->getGlobalConfig().GetInt("3D.GL.ScaleFactor"), 1, 8);
+    const int srcWidth = WideMelon::Width() * scale;
+    const int srcHeight = 192 * scale;
+    const auto screens = choice == options[0] ? FrameRecorder::Screens::Top :
+        choice == options[1] ? FrameRecorder::Screens::Bottom : FrameRecorder::Screens::Both;
+    const bool started = frameRecorder.start(filename.endsWith(".avi", Qt::CaseInsensitive) ? filename : filename + ".avi",
+                                              screens, srcWidth, srcHeight);
+    emuThread->emuUnpause();
+    if (!started)
+    {
+        QMessageBox::warning(this, "WideMelon AVI recording",
+            "Could not start the AVI recorder: " + frameRecorder.lastError());
+        return;
+    }
+    actStartFrameRecording->setEnabled(false);
+    actStopFrameRecording->setEnabled(true);
+    emuInstance->osdAddMessage(0, "Recording uncompressed AVI (video only)");
+}
+
+void MainWindow::onStopFrameRecording()
+{
+    frameRecorder.stop();
+    actStartFrameRecording->setEnabled(emuThread->emuIsActive());
+    actStopFrameRecording->setEnabled(false);
+    emuInstance->osdAddMessage(0, "AVI recording stopped");
+    if (!frameRecorder.lastError().isEmpty())
+        QMessageBox::warning(this, "WideMelon AVI recording", frameRecorder.lastError());
+}
+
 void MainWindow::onEmuStart()
 {
     if (homePanel)
@@ -2556,6 +2626,8 @@ void MainWindow::onEmuStart()
     actReset->setEnabled(true);
     actStop->setEnabled(true);
     actFrameStep->setEnabled(true);
+    if (actStartFrameRecording)
+        actStartFrameRecording->setEnabled(!frameRecorder.isRecording() && hasOGL && windowID == 0);
 
     //actDateTime->setEnabled(false);
     actPowerManagement->setEnabled(true);
@@ -2565,6 +2637,9 @@ void MainWindow::onEmuStart()
 
 void MainWindow::onEmuStop()
 {
+    frameRecorder.stop();
+    if (actStartFrameRecording) actStartFrameRecording->setEnabled(false);
+    if (actStopFrameRecording) actStopFrameRecording->setEnabled(false);
     updateHomePanel();
     if (homePanel)
     {

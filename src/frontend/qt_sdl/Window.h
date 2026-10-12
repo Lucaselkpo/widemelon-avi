@@ -34,6 +34,7 @@
 #include <QCloseEvent>
 
 #include "Screen.h"
+#include "FrameRecorder.h"
 #include "Config.h"
 #include "MPInterface.h"
 
@@ -55,6 +56,7 @@ public:
     ~MainWindow();
 
     EmuInstance* getEmuInstance() { return emuInstance; }
+    FrameRecorder& getFrameRecorder() { return frameRecorder; }
     Config::Table& getWindowConfig() { return windowCfg; }
     int getWindowID() { return windowID; }
 
@@ -120,6 +122,8 @@ private slots:
     void onUndoStateLoad();
     void onImportSavefile();
     void onQuit();
+    void onStartFrameRecording();
+    void onStopFrameRecording();
 
     void onPause(bool checked);
     void onReset();
@@ -232,6 +236,7 @@ private:
 
     EmuInstance* emuInstance;
     EmuThread* emuThread;
+    FrameRecorder frameRecorder;
 
     Config::Table& globalCfg;
     Config::Table& localCfg;
@@ -257,6 +262,8 @@ public:
     QAction* actUndoStateLoad;
     QAction* actOpenConfig;
     QAction* actQuit;
+    QAction* actStartFrameRecording = nullptr;
+    QAction* actStopFrameRecording = nullptr;
 
     QAction* actPause;
     QAction* actReset;

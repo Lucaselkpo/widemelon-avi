@@ -7,6 +7,8 @@ set(SOURCES_QT_SDL
     main.cpp
     main_shaders.h
     Screen.cpp
+    FrameRecorder.cpp
+    AviWriter.cpp
     Window.cpp
     EmuInstance.cpp
     EmuInstanceAudio.cpp
