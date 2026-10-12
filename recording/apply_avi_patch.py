@@ -13,6 +13,14 @@ expected = "c85c8633270acf14cfe59236e1e8c5d602496418548bdf5203dc407ada733ecb"
 actual = hashlib.sha256(patch_bytes).hexdigest()
 if actual != expected:
     raise SystemExit(f"Parche corrupto: SHA256 {actual}, esperado {expected}")
+# El workflow esta versionado directamente en el repositorio; no se debe
+# volver a crear cuando se aplica el parche completo.
+marker = b"--- a/.github/workflows/build-avi-windows.yml\\n"
+# Python interpreta \\n en el literal anterior como salto de linea.
+marker = marker.replace(b"\\\\n", b"\\n")
+if patch_bytes.count(marker) != 1:
+    raise SystemExit("No se encuentra el bloque del workflow duplicado")
+patch_bytes = patch_bytes.split(marker, 1)[0]
 patch = root / "recording" / "avi_patch.generated.patch"
 patch.write_bytes(patch_bytes)
 subprocess.run(["git", "apply", "--check", str(patch)], cwd=root, check=True)
