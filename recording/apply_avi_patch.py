@@ -15,9 +15,7 @@ if actual != expected:
     raise SystemExit(f"Parche corrupto: SHA256 {actual}, esperado {expected}")
 # El workflow esta versionado directamente en el repositorio; no se debe
 # volver a crear cuando se aplica el parche completo.
-marker = b"--- a/.github/workflows/build-avi-windows.yml\\n"
-# Python interpreta \\n en el literal anterior como salto de linea.
-marker = marker.replace(b"\\\\n", b"\\n")
+marker = b"--- a/.github/workflows/build-avi-windows.yml"
 if patch_bytes.count(marker) != 1:
     raise SystemExit("No se encuentra el bloque del workflow duplicado")
 patch_bytes = patch_bytes.split(marker, 1)[0]
