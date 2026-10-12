@@ -1,0 +1,48 @@
+name: Incorporar fuente AVI a la rama
+
+on:
+  push:
+    branches:
+      - feature/avi-recorder
+    paths:
+      - '.github/workflows/materialize-avi.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply-source:
+    if: github.ref == 'refs/heads/feature/avi-recorder'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Obtener rama de trabajo
+        uses: actions/checkout@v6
+        with:
+          ref: feature/avi-recorder
+          persist-credentials: true
+
+      - name: Aplicar parche al codigo fuente
+        run: python3 recording/apply_avi_patch.py
+
+      - name: Confirmar cambios solo en la rama AVI
+        run: |
+          rm -f recording/avi_patch.generated.patch
+          git add src/frontend/qt_sdl/AviWriter.cpp \
+            src/frontend/qt_sdl/AviWriter.h \
+            src/frontend/qt_sdl/FrameRecorder.cpp \
+            src/frontend/qt_sdl/FrameRecorder.h \
+            src/frontend/qt_sdl/CMakeLists.txt \
+            src/frontend/qt_sdl/Window.cpp \
+            src/frontend/qt_sdl/Window.h \
+            src/frontend/qt_sdl/Screen.cpp \
+            tests/avi_writer_smoke.cpp \
+            AVI_RECORDING_ES.md
+          if git diff --cached --quiet; then
+            echo "El codigo AVI ya esta incorporado"
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Integrar codigo C++ del grabador AVI en WideMelon"
+          git push origin HEAD:feature/avi-recorder
