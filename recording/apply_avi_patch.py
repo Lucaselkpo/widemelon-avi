@@ -7,6 +7,11 @@ from pathlib import Path
 import subprocess
 
 root = Path(__file__).resolve().parent.parent
+if (root / "src/frontend/qt_sdl/AviWriter.cpp").exists():
+    if not (root / "src/frontend/qt_sdl/FrameRecorder.cpp").exists():
+        raise SystemExit("Se encontro solo una parte de los archivos del grabador")
+    print("El grabador AVI ya esta integrado en el arbol de codigo")
+    raise SystemExit(0)
 archive = root / "recording" / "avi_patch.lzma.b64"
 patch_bytes = lzma.decompress(base64.b64decode(archive.read_text().strip()), format=lzma.FORMAT_ALONE)
 expected = "c85c8633270acf14cfe59236e1e8c5d602496418548bdf5203dc407ada733ecb"
