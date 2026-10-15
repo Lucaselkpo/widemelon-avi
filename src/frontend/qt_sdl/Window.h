@@ -316,6 +316,7 @@ public:
     QAction* actNewWindow;
     QAction* actScreenFiltering;
     QAction* actShowOSD;
+    QAction* actGraphicsLayers[2][5]{};
     QAction* actLimitFramerate;
     QAction* actAudioSync;
 

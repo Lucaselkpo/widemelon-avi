@@ -579,6 +579,46 @@ MainWindow::MainWindow(int id, EmuInstance* inst, QWidget* parent) :
                 }
             }
 
+            // Display-only controls like DeSmuME's View Layers.
+            // Engine A/B are not fixed top/bottom screens when layouts swap.
+            {
+                QMenu* layersMenu = menu->addMenu("Graphics Layers");
+                const char* engineNames[2] = {"Engine A (main)", "Engine B (sub)"};
+                const char* layerNames[5] = {"BG0", "BG1", "BG2", "BG3", "OBJ (sprites)"};
+                for (int engine = 0; engine < 2; engine++)
+                {
+                    QMenu* engineMenu = layersMenu->addMenu(engineNames[engine]);
+                    for (int layer = 0; layer < 5; layer++)
+                    {
+                        QAction* action = engineMenu->addAction(layerNames[layer]);
+                        actGraphicsLayers[engine][layer] = action;
+                        action->setCheckable(true);
+                        action->setChecked(true);
+                        connect(action, &QAction::toggled, this,
+                                [this, engine, layer](bool visible)
+                                {
+                                    emuThread->setLayerVisible(engine, layer, visible);
+                                });
+                    }
+                }
+
+                layersMenu->addSeparator();
+                QAction* hideOBJ = layersMenu->addAction("Hide OBJ on both engines");
+                connect(hideOBJ, &QAction::triggered, this, [this]()
+                {
+                    for (int engine = 0; engine < 2; engine++)
+                        actGraphicsLayers[engine][4]->setChecked(false);
+                });
+
+                QAction* showAll = layersMenu->addAction("Show all layers");
+                connect(showAll, &QAction::triggered, this, [this]()
+                {
+                    for (int engine = 0; engine < 2; engine++)
+                        for (int layer = 0; layer < 5; layer++)
+                            actGraphicsLayers[engine][layer]->setChecked(true);
+                });
+            }
+
             menu->addSeparator();
 
             actNewWindow = menu->addAction("Open new window");

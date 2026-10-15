@@ -6,12 +6,14 @@ on:
       - feature/avi-recorder
     paths:
       - 'recording/**'
+      - 'src/**'
       - '.github/workflows/build-avi-windows.yml'
   pull_request:
     branches:
       - main
     paths:
       - 'recording/**'
+      - 'src/**'
       - '.github/workflows/build-avi-windows.yml'
   workflow_dispatch:
 
@@ -81,11 +83,15 @@ jobs:
         run: |
           test -s build/native/widemelon.exe
           mkdir -p output
-          cp build/native/widemelon.exe output/WideMelon-1.0.4-AVI-Windows-x86_64.exe
+          cp build/native/widemelon.exe output/WideMelon-1.0.4-AVI-Layers-Windows-x86_64.exe
           cat > output/LEEME.txt <<'TXT'
           WideMelon 1.0.4 experimental - grabador AVI sin compresion.
           Menu File > Record uncompressed AVI...
           Opciones: pantalla superior, inferior o ambas.
+          View > Graphics Layers: BG0-BG3 y OBJ separados por motor A/B.
+          Hide OBJ on both engines oculta sprites para capturas sin HUD.
+          Show all layers restaura las capas por defecto.
+          Los cambios afectan al video grabado; no modifican el estado del juego.
           Solo video (sin audio). No sustituir tu version original.
           Es una compilacion experimental; falta validar la captura con Winx Rockstars.
           TXT
@@ -93,7 +99,7 @@ jobs:
       - name: Publicar ejecutable descargable
         uses: actions/upload-artifact@v4
         with:
-          name: WideMelon-1.0.4-AVI-Windows-x86_64
+          name: WideMelon-1.0.4-AVI-Layers-Windows-x86_64
           path: output/
           if-no-files-found: error
           retention-days: 14
