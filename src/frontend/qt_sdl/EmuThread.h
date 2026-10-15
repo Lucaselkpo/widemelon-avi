@@ -134,6 +134,8 @@ public:
     void deinitContext(int win);
     void borrowGL();
     void returnGL();
+    // Thread-safe controls: masks are applied on the emulation thread before every frame.
+    void setLayerVisible(int engine, int layer, bool visible);
     void updateVideoSettings() { videoSettingsDirty = true; }
     void updateVideoRenderer() { videoSettingsDirty = true; lastVideoRenderer = -1; }
 
@@ -200,6 +202,8 @@ private:
     bool useOpenGL;
     int videoRenderer;
     bool videoSettingsDirty;
+    std::atomic<unsigned int> layerMaskA{0x1F};
+    std::atomic<unsigned int> layerMaskB{0x1F};
 };
 
 #endif // EMUTHREAD_H

@@ -42,6 +42,9 @@ public:
 
     void SetEnabled(bool enable) { Enabled = enable; }
 
+    // Debug display-only visibility; does not affect emulated registers or savestates.
+    u8 GetVisibleLayers() const { return LayerEnable & LayerVisibilityMask; }
+
     u8 Read8(u32 addr);
     u16 Read16(u32 addr);
     u32 Read32(u32 addr);
@@ -70,6 +73,7 @@ public:
     u32 DispCnt;
     u32 DispCntLatch[3];
     u8 LayerEnable;         // layer enable - enable delayed by 2 scanlines
+    u8 LayerVisibilityMask = 0x1F; // user visibility mask: BG0..BG3, OBJ
     u8 OBJEnable;           // OBJ enable (for OBJ rendering) - enable delayed by 1 scanline
     u8 ForcedBlank;         // forced blank - disable delayed by 2 scanlines
     u16 BGCnt[4];

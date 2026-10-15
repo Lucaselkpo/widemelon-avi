@@ -1215,6 +1215,17 @@ void ScreenPanelGL::drawScreen()
 
         capturePhoneFrame(phoneSourceTexture, phoneSourceWidth, phoneSourceHeight);
 
+        // Uncompressed AVI capture from GPU-generated layers 0/1.
+        // This is intentionally before window composition, OSD and SwapBuffers:
+        // resizing/minimizing the window cannot affect captured resolution.
+        if (!ramFramebuffers && mainWindow->getWindowID() == 0 &&
+            emuThread->emuIsRunning() &&
+            mainWindow->getFrameRecorder().isRecording())
+        {
+            mainWindow->getFrameRecorder().captureTexture(
+                phoneSourceTexture, phoneSourceWidth, phoneSourceHeight);
+        }
+
         screenSettingsLock.lock();
 
         GLint filter = this->filter ? GL_LINEAR : GL_NEAREST;

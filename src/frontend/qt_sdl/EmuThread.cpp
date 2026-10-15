@@ -105,6 +105,19 @@ void EmuThread::detachWindow(MainWindow* window)
     }
 }
 
+void EmuThread::setLayerVisible(int engine, int layer, bool visible)
+{
+    if (engine < 0 || engine > 1 || layer < 0 || layer > 4)
+        return;
+
+    auto& mask = (engine == 0) ? layerMaskA : layerMaskB;
+    const unsigned int bit = 1u << layer;
+    if (visible)
+        mask.fetch_or(bit, std::memory_order_relaxed);
+    else
+        mask.fetch_and(~bit, std::memory_order_relaxed);
+}
+
 void EmuThread::run()
 {
     Config::Table& globalCfg = emuInstance->getGlobalConfig();
@@ -304,6 +317,12 @@ void EmuThread::run()
             // RTC sync
             emuInstance->syncRTC();
 
+
+            // Apply user visibility just before rendering; keep game registers intact.
+            emuInstance->nds->GPU.GPU2D_A.LayerVisibilityMask =
+                static_cast<u8>(layerMaskA.load(std::memory_order_relaxed));
+            emuInstance->nds->GPU.GPU2D_B.LayerVisibilityMask =
+                static_cast<u8>(layerMaskB.load(std::memory_order_relaxed));
 
             // emulate
             u32 nlines;
