@@ -39,6 +39,7 @@
 
 #include "Args.h"
 #include "NDS.h"
+#include "WinxCapture.h"
 #include "NDSCart.h"
 #include "GBACart.h"
 #include "GPU.h"
@@ -138,7 +139,7 @@ void EmuThread::run()
         emuInstance->initOpenGL(0);
 
         useOpenGL = true;
-        videoRenderer = globalCfg.GetInt("3D.Renderer");
+        videoRenderer = WinxCapture::Enabled() ? renderer3D_OpenGL : globalCfg.GetInt("3D.Renderer");
     }
     else
     {
@@ -251,7 +252,7 @@ void EmuThread::run()
                 if (useOpenGL)
                 {
                     emuInstance->setVSyncGL(true);
-                    videoRenderer = globalCfg.GetInt("3D.Renderer");
+                    videoRenderer = WinxCapture::Enabled() ? renderer3D_OpenGL : globalCfg.GetInt("3D.Renderer");
                 }
 #ifdef OGLRENDERER_ENABLED
                 else

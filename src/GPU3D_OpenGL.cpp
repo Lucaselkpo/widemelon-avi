@@ -816,7 +816,7 @@ int GLRenderer3D::RenderSinglePolygon(int i) const
     const RendererPolygon* rp = &PolygonList[i];
 
     SetupPolygonTexture(rp);
-    glDrawElements(rp->PrimType, rp->NumIndices, GL_UNSIGNED_SHORT, (void*)(uintptr_t)(rp->IndicesOffset * 2));
+    glDrawElements(rp->PrimType, rp->NumIndices, GL_UNSIGNED_INT, (void*)(uintptr_t)(rp->IndicesOffset * sizeof(u32)));
 
     return 1;
 }
@@ -844,7 +844,7 @@ int GLRenderer3D::RenderPolygonBatch(int i) const
     }
 
     SetupPolygonTexture(rp);
-    glDrawElements(primtype, numindices, GL_UNSIGNED_SHORT, (void*)(uintptr_t)(rp->IndicesOffset * 2));
+    glDrawElements(primtype, numindices, GL_UNSIGNED_INT, (void*)(uintptr_t)(rp->IndicesOffset * sizeof(u32)));
     return numpolys;
 }
 
@@ -869,7 +869,7 @@ int GLRenderer3D::RenderPolygonEdgeBatch(int i) const
     }
 
     SetupPolygonTexture(rp);
-    glDrawElements(GL_LINES, numindices, GL_UNSIGNED_SHORT, (void*)(uintptr_t)(rp->EdgeIndicesOffset * 2));
+    glDrawElements(GL_LINES, numindices, GL_UNSIGNED_INT, (void*)(uintptr_t)(rp->EdgeIndicesOffset * sizeof(u32)));
     return numpolys;
 }
 
@@ -1480,8 +1480,8 @@ void GLRenderer3D::RenderFrame()
 
         // bind to access the index buffer
         glBindVertexArray(VertexArrayID);
-        glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, NumIndices * 2, IndexBuffer);
-        glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, EdgeIndicesOffset * 2, NumEdgeIndices * 2, IndexBuffer + EdgeIndicesOffset);
+        glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, NumIndices * sizeof(u32), IndexBuffer);
+        glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, EdgeIndicesOffset * sizeof(u32), NumEdgeIndices * sizeof(u32), IndexBuffer + EdgeIndicesOffset);
 
         RenderSceneChunk(0, 192);
     }

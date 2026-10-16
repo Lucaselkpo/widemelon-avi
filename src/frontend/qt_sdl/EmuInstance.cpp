@@ -42,6 +42,7 @@
 #include "MPInterface.h"
 
 #include "NDS.h"
+#include "WinxCapture.h"
 #include "DSi.h"
 #include "SPI.h"
 #include "RTC.h"
@@ -381,7 +382,7 @@ void EmuInstance::emuStop(StopReason reason)
 
 bool EmuInstance::usesOpenGL()
 {
-    return globalCfg.GetBool("Screen.UseGL") ||
+    return WinxCapture::Enabled() || globalCfg.GetBool("Screen.UseGL") ||
            (globalCfg.GetInt("3D.Renderer") != renderer3D_Software);
 }
 
@@ -1285,7 +1286,8 @@ bool EmuInstance::updateConsole() noexcept
             jitopt.GetBool("BranchOptimisations"),
             jitopt.GetBool("FastMemory"),
     };
-    auto jitargs = jitopt.GetBool("Enable") ? std::make_optional(_jitargs) : std::nullopt;
+    auto jitargs = jitopt.GetBool("Enable") && !WinxCapture::Enabled()
+        ? std::make_optional(_jitargs) : std::nullopt;
 #else
     std::optional<JITArgs> jitargs = std::nullopt;
 #endif

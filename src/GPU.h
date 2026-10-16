@@ -60,6 +60,7 @@ public:
     explicit GPU(melonDS::NDS& nds, std::unique_ptr<Renderer>&& renderer = nullptr) noexcept;
     ~GPU() noexcept;
     void Reset() noexcept;
+    WinxCapture::TextureBank WinxTextures;
     void Stop() noexcept;
 
     void DoSavestate(Savestate* file) noexcept;
@@ -580,6 +581,16 @@ public:
     template <typename T>
     inline T ReadVRAMFlat_TexPal(u32 addr) const
     {
+        if (WinxCapture::Enabled())
+        {
+            auto source = WinxTextures.FindPalette(addr & 0x1FFFF);
+            if (source.Palette && source.PaletteSize >= sizeof(T))
+            {
+                T value;
+                std::memcpy(&value, source.Palette, sizeof(T));
+                return value;
+            }
+        }
         return *(T*)&VRAMFlat_TexPal[addr & 0x1FFFF];
     }
 

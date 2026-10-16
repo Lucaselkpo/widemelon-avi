@@ -288,6 +288,16 @@ void ARMv5::UpdatePURegions(bool update_all)
         UpdatePURegion(n);
     }
 
+    if (WinxCapture::Enabled())
+    {
+        for (u32 page = WinxCapture::ResourceStart >> 12; page < WinxCapture::ResourceEnd >> 12; ++page)
+        {
+            PU_UserMap[page] |= 0x03;
+            PU_PrivMap[page] |= 0x03;
+        }
+        UpdateRegionTimings(WinxCapture::ResourceStart >> 12, WinxCapture::ResourceEnd >> 12);
+    }
+
     // TODO: this is way unoptimized
     // should be okay unless the game keeps changing shit, tho
     if (update_all) UpdateRegionTimings(0x00000, 0x100000);

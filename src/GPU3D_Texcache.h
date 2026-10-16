@@ -34,7 +34,7 @@ enum
 template <int outputFmt>
 void ConvertBitmapTexture(u32 width, u32 height, u32* output, u32 addr, GPU& gpu);
 template <int outputFmt>
-void ConvertCompressedTexture(u32 width, u32 height, u32* output, u32 addr, u32 addrAux, u32 palAddr, GPU& gpu);
+void ConvertCompressedTexture(u32 width, u32 height, u32* output, u32 addr, u32 addrAux, u32 palAddr, GPU& gpu, const WinxCapture::CompressedView* source = nullptr);
 template <int outputFmt, int X, int Y>
 void ConvertAXIYTexture(u32 width, u32 height, u32* output, u32 addr, u32 palAddr, GPU& gpu);
 template <int outputFmt, int colorBits>
@@ -94,6 +94,11 @@ public:
 
     bool Update(u8& clrBitmapDirty)
     {
+        if (WinxCapture::Enabled() && WinxGeneration != GPU.WinxTextures.Generation())
+        {
+            Reset();
+            WinxGeneration = GPU.WinxTextures.Generation();
+        }
         auto textureDirty = GPU.VRAMDirty_Texture.DeriveState(GPU.VRAMMap_Texture, GPU);
         auto texPalDirty = GPU.VRAMDirty_TexPal.DeriveState(GPU.VRAMMap_TexPal, GPU);
 
@@ -222,7 +227,14 @@ public:
             entry.TexPalStart = palBase*16;
             entry.TexPalSize = 0x10000;
 
-            ConvertCompressedTexture<outputFmt_RGB6A5>(width, height, DecodingBuffer, addr, slot1addr, entry.TexPalStart, GPU);
+            auto source = GPU.WinxTextures.Find(entry.TexPalStart, addr, width*height/4);
+            ConvertCompressedTexture<outputFmt_RGB6A5>(width, height, DecodingBuffer,
+                addr, slot1addr, entry.TexPalStart, GPU, source.Pixels ? &source : nullptr);
+            if (source.Pixels)
+            {
+                entry.TextureRAMSize[0] = entry.TextureRAMSize[1] = 0;
+                entry.TexPalSize = 0;
+            }
         }
         else
         {
@@ -265,6 +277,8 @@ public:
                 entry.TextureHash[i] = MaskedHash(GPU.VRAMFlat_Texture, sizeof(GPU.VRAMFlat_Texture),
                     entry.TextureRAMStart[i], entry.TextureRAMSize[i]);
         }
+        if (GPU.WinxTextures.FindPalette(entry.TexPalStart).Palette)
+            entry.TexPalSize = 0;
         if (entry.TexPalSize)
             entry.TexPalHash = MaskedHash(GPU.VRAMFlat_TexPal, sizeof(GPU.VRAMFlat_TexPal),
                 entry.TexPalStart, entry.TexPalSize);
@@ -319,6 +333,7 @@ public:
 
 private:
     melonDS::GPU& GPU;
+    u64 WinxGeneration = 0;
 
     struct TexArrayEntry
     {

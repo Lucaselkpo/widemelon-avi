@@ -15,6 +15,14 @@ if(BUILD_TESTING)
 
     add_executable(profile_test profile_test.cpp)
     target_include_directories(profile_test PRIVATE ../src)
+    add_executable(winx_capture_test winx_capture_test.cpp)
+    target_include_directories(winx_capture_test PRIVATE ../src)
+    add_test(NAME winx_capture_disabled COMMAND ${CMAKE_COMMAND} -E env
+        --unset=WIDEMELON_WINX_L0 $<TARGET_FILE:winx_capture_test> 0)
+    add_test(NAME winx_capture_enabled COMMAND ${CMAKE_COMMAND} -E env
+        WIDEMELON_WINX_L0=1 $<TARGET_FILE:winx_capture_test> 1)
+    add_test(NAME winx_capture_invalid COMMAND ${CMAKE_COMMAND} -E env
+        WIDEMELON_WINX_L0=2 $<TARGET_FILE:winx_capture_test> 0)
     foreach(width 256 308 342 448 682 768)
         add_test(NAME profile_${width} COMMAND profile_test ${width})
         set_tests_properties(profile_${width} PROPERTIES ENVIRONMENT "WIDEMELON_VIEW_WIDTH=${width}")

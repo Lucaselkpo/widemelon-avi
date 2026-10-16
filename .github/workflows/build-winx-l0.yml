@@ -1,0 +1,122 @@
+name: WideMelon Winx L0 - Windows x64
+
+on:
+  push:
+    branches:
+      - feature/winx-l0-capture
+    paths:
+      - 'recording/**'
+      - 'tests/winx_capture_test.cpp'
+      - 'src/**'
+      - '.github/workflows/build-winx-l0.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'recording/**'
+      - 'tests/winx_capture_test.cpp'
+      - 'src/**'
+      - '.github/workflows/build-winx-l0.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-avi:
+    name: Compilar AVI en Windows
+    runs-on: windows-2025
+    timeout-minutes: 180
+    env:
+      VCPKG_BINARY_SOURCES: clear
+      VCPKG_MAX_CONCURRENCY: 3
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Obtener codigo
+        uses: actions/checkout@v6
+
+      - name: Preparar Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Preparar Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Aplicar parche AVI verificado
+        run: |
+          python recording/apply_avi_patch.py
+          test -f src/frontend/qt_sdl/FrameRecorder.cpp
+          test -f src/frontend/qt_sdl/AviWriter.cpp
+          test -f src/WinxCapture.h
+
+      - name: Activar Visual Studio
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Probar generador AVI RGB24
+        run: |
+          clang++ -std=c++17 -O2 tests/avi_writer_smoke.cpp \
+            src/frontend/qt_sdl/AviWriter.cpp -o avi_writer_smoke.exe
+          ./avi_writer_smoke.exe avi_writer_smoke.avi
+
+      - name: Obtener vcpkg fijado por WideMelon
+        uses: actions/checkout@v6
+        with:
+          repository: microsoft/vcpkg
+          ref: 9b965a116838c6cdcd36bca60d1b81b030c8ab8d
+          path: .deps/vcpkg
+
+      - name: Cache de dependencias
+        uses: actions/cache@v4
+        with:
+          path: |
+            .deps/vcpkg/downloads
+            build/native/vcpkg_installed
+          key: native-windows-2025-x64-windows-static-release-${{ hashFiles('vcpkg.json', 'cmake/overlay-ports/**', 'cmake/overlay-triplets/**') }}
+          restore-keys: native-windows-2025-x64-windows-static-release-
+
+      - name: Probar perfil de memoria
+        run: |
+          clang++ -std=c++17 -O2 -Isrc tests/winx_capture_test.cpp -o winx_capture_test.exe
+          WIDEMELON_WINX_L0=0 ./winx_capture_test.exe 0
+          WIDEMELON_WINX_L0=1 ./winx_capture_test.exe 1
+          WIDEMELON_WINX_L0=2 ./winx_capture_test.exe 0
+
+      - name: Configurar WideMelon x64
+        run: |
+          cmake --preset release-windows-x86_64 -B build/native \
+            -DVCPKG_ROOT="$GITHUB_WORKSPACE/.deps/vcpkg" \
+            -DUSE_RECOMMENDED_TRIPLETS=OFF \
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static-release \
+            -DVCPKG_HOST_TRIPLET=x64-windows-static-release \
+            -DENABLE_LTO_RELEASE=OFF
+
+      - name: Compilar emulador
+        run: cmake --build build/native --parallel 3
+
+      - name: Verificar ejecutable y preparar entrega
+        run: |
+          test -s build/native/widemelon.exe
+          mkdir -p output
+          cp build/native/widemelon.exe output/WideMelon-Winx-L0-AVI-Windows-x86_64.exe
+          cp WINX_L0_CAPTURE_ES.md output/LEEME.md
+          cp LICENSE output/LICENSE.txt
+          cp THIRD_PARTY.md SOURCE.md BUILD.md output/
+          cat > output/Iniciar_Winx_L0.bat <<'BAT'
+          @echo off
+          setlocal
+          set "WIDEMELON_WINX_L0=1"
+          start "" "%~dp0WideMelon-Winx-L0-AVI-Windows-x86_64.exe" %*
+          BAT
+
+      - name: Publicar ejecutable descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: WideMelon-Winx-L0-AVI-Windows-x86_64
+          path: output/
+          if-no-files-found: error
+          retention-days: 14

@@ -127,6 +127,7 @@ void GPU::ResetVRAMCache() noexcept
 
 void GPU::Reset() noexcept
 {
+    WinxTextures.Reset();
     ScreensEnabled = false;
     ScreenSwap = false;
 

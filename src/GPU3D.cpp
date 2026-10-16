@@ -410,7 +410,7 @@ void GPU3D::DoSavestate(Savestate* file) noexcept
         vtx.DoSavestate(file);
     }
 
-    for(int i = 0; i < 2048*2; i++)
+    for(int i = 0; i < WinxCapture::PolygonCapacity*2; i++)
     {
         Polygon* poly = &PolygonRAM[i];
 
@@ -492,8 +492,8 @@ void GPU3D::DoSavestate(Savestate* file) noexcept
         ClipMatrixDirty = true;
         UpdateClipMatrix();
 
-        CurVertexRAM = &VertexRAM[CurRAMBank ? 6144 : 0];
-        CurPolygonRAM = &PolygonRAM[CurRAMBank ? 2048 : 0];
+        CurVertexRAM = &VertexRAM[CurRAMBank ? WinxCapture::VertexCapacity : 0];
+        CurPolygonRAM = &PolygonRAM[CurRAMBank ? WinxCapture::PolygonCapacity : 0];
     }
 
     file->Var32(&RenderNumPolygons);
@@ -1075,7 +1075,9 @@ void GPU3D::SubmitPolygon() noexcept
 
     // reject the polygon if it's not going to fit in polygon/vertex RAM
 
-    if (NumPolygons >= 2048 || NumVertices+nverts > 6144)
+    const u32 polygonLimit = WinxCapture::Enabled() ? WinxCapture::PolygonCapacity : 2048;
+    const u32 vertexLimit = WinxCapture::Enabled() ? WinxCapture::VertexCapacity : 6144;
+    if (NumPolygons >= polygonLimit || NumVertices+nverts > vertexLimit)
     {
         LastStripPolygon = NULL;
         DispCnt |= (1<<13);
@@ -2492,8 +2494,8 @@ void GPU3D::VBlank() noexcept
         if (FlushRequest)
         {
             CurRAMBank = CurRAMBank?0:1;
-            CurVertexRAM = &VertexRAM[CurRAMBank ? 6144 : 0];
-            CurPolygonRAM = &PolygonRAM[CurRAMBank ? 2048 : 0];
+            CurVertexRAM = &VertexRAM[CurRAMBank ? WinxCapture::VertexCapacity : 0];
+            CurPolygonRAM = &PolygonRAM[CurRAMBank ? WinxCapture::PolygonCapacity : 0];
 
             NumVertices = 0;
             NumPolygons = 0;

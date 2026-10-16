@@ -70,7 +70,7 @@ private:
     };
 
     //GLCompositor CurGLCompositor;
-    RendererPolygon PolygonList[2048] {};
+    RendererPolygon PolygonList[WinxCapture::PolygonCapacity] {};
 
     bool TexEnable;
     TexcacheOpenGL Texcache;
@@ -144,15 +144,15 @@ private:
     // * bit9: W-buffering (?)
 
     GLuint VertexBufferID {};
-    u32 VertexBuffer[10240 * 7] {};
+    u32 VertexBuffer[WinxCapture::PolygonCapacity * 10 * 7] {};
     u32 NumVertices {};
 
     GLuint VertexArrayID {};
     GLuint IndexBufferID {};
-    u16 IndexBuffer[2048 * 40] {};
+    u32 IndexBuffer[WinxCapture::PolygonCapacity * 40] {};
     u32 NumIndices {}, NumEdgeIndices {};
 
-    const u32 EdgeIndicesOffset = 2048 * 30;
+    const u32 EdgeIndicesOffset = WinxCapture::PolygonCapacity * 30;
 
     int ScaleFactor {};
     bool BetterPolygons {};

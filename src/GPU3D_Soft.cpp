@@ -243,6 +243,8 @@ void SoftRenderer3D::TextureLookup(u32 texparam, u32 texpal, s16 s, s16 t, u16* 
 
     case 5: // compressed
         {
+            const u32 sourceOffset = vramaddr;
+            auto source = GPU.WinxTextures.Find(texpal * 16, sourceOffset, width * height / 4);
             vramaddr += ((t & 0x3FC) * (width>>2)) + (s & 0x3FC);
             vramaddr += (t & 0x3);
             vramaddr &= 0x7FFFF; // address used for all calcs wraps around after slot 3
@@ -256,31 +258,39 @@ void SoftRenderer3D::TextureLookup(u32 texparam, u32 texpal, s16 s, s16 t, u16* 
                 val = 0;
             else
             {
-                val = GPU.ReadVRAMFlat_Texture<u8>(vramaddr);
+                val = source.Pixels ? source.Pixels[vramaddr - sourceOffset]
+                    : GPU.ReadVRAMFlat_Texture<u8>(vramaddr);
                 val >>= (2 * (s & 0x3));
             }
 
-            u16 palinfo = GPU.ReadVRAMFlat_Texture<u16>(slot1addr);
+            const u32 indexOffset = ((vramaddr & ~3u) - sourceOffset) / 2;
+            u16 palinfo = source.Pixels
+                ? u16(source.Indices[indexOffset]) | (u16(source.Indices[indexOffset+1]) << 8)
+                : GPU.ReadVRAMFlat_Texture<u16>(slot1addr);
             u32 paloffset = (palinfo & 0x3FFF) << 2;
             texpal <<= 4;
+            auto readPalette = [&](u32 address) {
+                return source.Pixels ? source.ReadPalette(address - texpal)
+                    : GPU.ReadVRAMFlat_TexPal<u16>(address);
+            };
 
             switch (val & 0x3)
             {
             case 0:
-                *color = GPU.ReadVRAMFlat_TexPal<u16>(texpal + paloffset);
+                *color = readPalette(texpal + paloffset);
                 *alpha = 31;
                 break;
 
             case 1:
-                *color = GPU.ReadVRAMFlat_TexPal<u16>(texpal + paloffset + 2);
+                *color = readPalette(texpal + paloffset + 2);
                 *alpha = 31;
                 break;
 
             case 2:
                 if ((palinfo >> 14) == 1)
                 {
-                    u16 color0 = GPU.ReadVRAMFlat_TexPal<u16>(texpal + paloffset);
-                    u16 color1 = GPU.ReadVRAMFlat_TexPal<u16>(texpal + paloffset + 2);
+                    u16 color0 = readPalette(texpal + paloffset);
+                    u16 color1 = readPalette(texpal + paloffset + 2);
 
                     u32 r0 = color0 & 0x001F;
                     u32 g0 = color0 & 0x03E0;
@@ -297,8 +307,8 @@ void SoftRenderer3D::TextureLookup(u32 texparam, u32 texpal, s16 s, s16 t, u16* 
                 }
                 else if ((palinfo >> 14) == 3)
                 {
-                    u16 color0 = GPU.ReadVRAMFlat_TexPal<u16>(texpal + paloffset);
-                    u16 color1 = GPU.ReadVRAMFlat_TexPal<u16>(texpal + paloffset + 2);
+                    u16 color0 = readPalette(texpal + paloffset);
+                    u16 color1 = readPalette(texpal + paloffset + 2);
 
                     u32 r0 = color0 & 0x001F;
                     u32 g0 = color0 & 0x03E0;
@@ -314,20 +324,20 @@ void SoftRenderer3D::TextureLookup(u32 texparam, u32 texpal, s16 s, s16 t, u16* 
                     *color = r | g | b;
                 }
                 else
-                    *color = GPU.ReadVRAMFlat_TexPal<u16>(texpal + paloffset + 4);
+                    *color = readPalette(texpal + paloffset + 4);
                 *alpha = 31;
                 break;
 
             case 3:
                 if ((palinfo >> 14) == 2)
                 {
-                    *color = GPU.ReadVRAMFlat_TexPal<u16>(texpal + paloffset + 6);
+                    *color = readPalette(texpal + paloffset + 6);
                     *alpha = 31;
                 }
                 else if ((palinfo >> 14) == 3)
                 {
-                    u16 color0 = GPU.ReadVRAMFlat_TexPal<u16>(texpal + paloffset);
-                    u16 color1 = GPU.ReadVRAMFlat_TexPal<u16>(texpal + paloffset + 2);
+                    u16 color0 = readPalette(texpal + paloffset);
+                    u16 color1 = readPalette(texpal + paloffset + 2);
 
                     u32 r0 = color0 & 0x001F;
                     u32 g0 = color0 & 0x03E0;

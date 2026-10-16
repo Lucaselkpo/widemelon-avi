@@ -21,6 +21,7 @@
 #include <string.h>
 #include <inttypes.h>
 #include "NDS.h"
+#include "WinxCapture.h"
 #include "ARM.h"
 #include "NDSCart.h"
 #include "GBACart.h"
@@ -470,7 +471,7 @@ void NDS::Reset()
 
     InitTimings();
 
-    memset(MainRAM, 0, MainRAMMask + 1);
+    memset(MainRAM, 0, WinxCapture::Enabled() ? MainRAMMaxSize : MainRAMMask + 1);
     memset(SharedWRAM, 0, 0x8000);
     memset(ARM7WRAM, 0, 0x10000);
 
@@ -1983,7 +1984,7 @@ u8 NDS::ARM9Read8(u32 addr)
     switch (addr & 0xFF000000)
     {
     case 0x02000000:
-        return *(u8*)&MainRAM[addr & MainRAMMask];
+        return *(u8*)&MainRAM[addr & WinxCapture::RAMMask(addr, MainRAMMask)];
 
     case 0x03000000:
         if (SWRAM_ARM9.Mem)
@@ -2044,7 +2045,7 @@ u16 NDS::ARM9Read16(u32 addr)
     switch (addr & 0xFF000000)
     {
     case 0x02000000:
-        return *(u16*)&MainRAM[addr & MainRAMMask];
+        return *(u16*)&MainRAM[addr & WinxCapture::RAMMask(addr, MainRAMMask)];
 
     case 0x03000000:
         if (SWRAM_ARM9.Mem)
@@ -2104,7 +2105,7 @@ u32 NDS::ARM9Read32(u32 addr)
     switch (addr & 0xFF000000)
     {
     case 0x02000000:
-        return *(u32*)&MainRAM[addr & MainRAMMask];
+        return *(u32*)&MainRAM[addr & WinxCapture::RAMMask(addr, MainRAMMask)];
 
     case 0x03000000:
         if (SWRAM_ARM9.Mem)
@@ -2161,7 +2162,7 @@ void NDS::ARM9Write8(u32 addr, u8 val)
     {
     case 0x02000000:
         JIT.CheckAndInvalidate<0, ARMJIT_Memory::memregion_MainRAM>(addr);
-        *(u8*)&MainRAM[addr & MainRAMMask] = val;
+        *(u8*)&MainRAM[addr & WinxCapture::RAMMask(addr, MainRAMMask)] = val;
         return;
 
     case 0x03000000:
@@ -2202,7 +2203,7 @@ void NDS::ARM9Write16(u32 addr, u16 val)
     {
     case 0x02000000:
         JIT.CheckAndInvalidate<0, ARMJIT_Memory::memregion_MainRAM>(addr);
-        *(u16*)&MainRAM[addr & MainRAMMask] = val;
+        *(u16*)&MainRAM[addr & WinxCapture::RAMMask(addr, MainRAMMask)] = val;
         return;
 
     case 0x03000000:
@@ -2262,7 +2263,7 @@ void NDS::ARM9Write32(u32 addr, u32 val)
     {
     case 0x02000000:
         JIT.CheckAndInvalidate<0, ARMJIT_Memory::memregion_MainRAM>(addr);
-        *(u32*)&MainRAM[addr & MainRAMMask] = val;
+        *(u32*)&MainRAM[addr & WinxCapture::RAMMask(addr, MainRAMMask)] = val;
         return ;
 
     case 0x03000000:
@@ -2323,7 +2324,7 @@ bool NDS::ARM9GetMemRegion(u32 addr, bool write, MemRegion* region)
     {
     case 0x02000000:
         region->Mem = MainRAM;
-        region->Mask = MainRAMMask;
+        region->Mask = WinxCapture::RAMMask(addr, MainRAMMask);
         return true;
 
     case 0x03000000:
@@ -2366,7 +2367,7 @@ u8 NDS::ARM7Read8(u32 addr)
     {
     case 0x02000000:
     case 0x02800000:
-        return *(u8*)&MainRAM[addr & MainRAMMask];
+        return *(u8*)&MainRAM[addr & WinxCapture::RAMMask(addr, MainRAMMask)];
 
     case 0x03000000:
         if (SWRAM_ARM7.Mem)
@@ -2433,7 +2434,7 @@ u16 NDS::ARM7Read16(u32 addr)
     {
     case 0x02000000:
     case 0x02800000:
-        return *(u16*)&MainRAM[addr & MainRAMMask];
+        return *(u16*)&MainRAM[addr & WinxCapture::RAMMask(addr, MainRAMMask)];
 
     case 0x03000000:
         if (SWRAM_ARM7.Mem)
@@ -2499,7 +2500,7 @@ u32 NDS::ARM7Read32(u32 addr)
     {
     case 0x02000000:
     case 0x02800000:
-        return *(u32*)&MainRAM[addr & MainRAMMask];
+        return *(u32*)&MainRAM[addr & WinxCapture::RAMMask(addr, MainRAMMask)];
 
     case 0x03000000:
         if (SWRAM_ARM7.Mem)
@@ -2557,7 +2558,7 @@ void NDS::ARM7Write8(u32 addr, u8 val)
     case 0x02000000:
     case 0x02800000:
         JIT.CheckAndInvalidate<1, ARMJIT_Memory::memregion_MainRAM>(addr);
-        *(u8*)&MainRAM[addr & MainRAMMask] = val;
+        *(u8*)&MainRAM[addr & WinxCapture::RAMMask(addr, MainRAMMask)] = val;
         return;
 
     case 0x03000000:
@@ -2616,7 +2617,7 @@ void NDS::ARM7Write16(u32 addr, u16 val)
     case 0x02000000:
     case 0x02800000:
         JIT.CheckAndInvalidate<1, ARMJIT_Memory::memregion_MainRAM>(addr);
-        *(u16*)&MainRAM[addr & MainRAMMask] = val;
+        *(u16*)&MainRAM[addr & WinxCapture::RAMMask(addr, MainRAMMask)] = val;
         return;
 
     case 0x03000000:
@@ -2686,7 +2687,7 @@ void NDS::ARM7Write32(u32 addr, u32 val)
     case 0x02000000:
     case 0x02800000:
         JIT.CheckAndInvalidate<1, ARMJIT_Memory::memregion_MainRAM>(addr);
-        *(u32*)&MainRAM[addr & MainRAMMask] = val;
+        *(u32*)&MainRAM[addr & WinxCapture::RAMMask(addr, MainRAMMask)] = val;
         return;
 
     case 0x03000000:
@@ -2758,7 +2759,7 @@ bool NDS::ARM7GetMemRegion(u32 addr, bool write, MemRegion* region)
     case 0x02000000:
     case 0x02800000:
         region->Mem = MainRAM;
-        region->Mask = MainRAMMask;
+        region->Mask = WinxCapture::RAMMask(addr, MainRAMMask);
         return true;
 
     case 0x03000000:
@@ -3448,6 +3449,12 @@ void NDS::ARM9IOWrite16(u32 addr, u16 val)
 
 void NDS::ARM9IOWrite32(u32 addr, u32 val)
 {
+    if (addr == 0x040006F0 && WinxCapture::Enabled())
+    {
+        if (val == 0) GPU.WinxTextures.Reset();
+        else GPU.WinxTextures.Register(MainRAM, MainRAMMaxSize, val);
+        return;
+    }
     switch (addr)
     {
     case 0x04000004:

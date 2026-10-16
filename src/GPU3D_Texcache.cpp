@@ -99,21 +99,34 @@ void ConvertBitmapTexture(u32 width, u32 height, u32* output, u32 addr, GPU& gpu
 template void ConvertBitmapTexture<outputFmt_RGB6A5>(u32 width, u32 height, u32* output, u32 addr, GPU& gpu);
 
 template <int outputFmt>
-void ConvertCompressedTexture(u32 width, u32 height, u32* output, u32 addr, u32 addrAux, u32 palAddr, GPU& gpu)
+void ConvertCompressedTexture(u32 width, u32 height, u32* output, u32 addr, u32 addrAux, u32 palAddr, GPU& gpu, const WinxCapture::CompressedView* source)
 {
     // we process a whole block at the time
     for (int y = 0; y < height / 4; y++)
     {
         for (int x = 0; x < width / 4; x++)
         {
-            u32 data = gpu.ReadVRAMFlat_Texture<u32>(addr + (x + y * (width / 4))*4);
-            u16 auxData = gpu.ReadVRAMFlat_Texture<u16>(addrAux + (x + y * (width / 4))*2);
+            u32 block = x + y * (width / 4);
+            u32 data;
+            u16 auxData;
+            if (source)
+            {
+                std::memcpy(&data, source->Pixels + block*4, sizeof(data));
+                std::memcpy(&auxData, source->Indices + block*2, sizeof(auxData));
+            }
+            else
+            {
+                data = gpu.ReadVRAMFlat_Texture<u32>(addr + block*4);
+                auxData = gpu.ReadVRAMFlat_Texture<u16>(addrAux + block*2);
+            }
 
             u32 paletteOffset = palAddr + (auxData & 0x3FFF) * 4;
-            u16 color0 = gpu.ReadVRAMFlat_TexPal<u16>(paletteOffset) | 0x8000;
-            u16 color1 = gpu.ReadVRAMFlat_TexPal<u16>(paletteOffset+2) | 0x8000;
-            u16 color2 = gpu.ReadVRAMFlat_TexPal<u16>(paletteOffset+4) | 0x8000;
-            u16 color3 = gpu.ReadVRAMFlat_TexPal<u16>(paletteOffset+6) | 0x8000;
+            auto readColor = [&](u32 offset) {
+                return u16((source ? source->ReadPalette(paletteOffset - palAddr + offset)
+                    : gpu.ReadVRAMFlat_TexPal<u16>(paletteOffset + offset)) | 0x8000);
+            };
+            u16 color0 = readColor(0), color1 = readColor(2);
+            u16 color2 = readColor(4), color3 = readColor(6);
 
             switch ((auxData >> 14) & 0x3)
             {
@@ -196,7 +209,7 @@ void ConvertCompressedTexture(u32 width, u32 height, u32* output, u32 addr, u32 
     }
 }
 
-template void ConvertCompressedTexture<outputFmt_RGB6A5>(u32, u32, u32*, u32, u32, u32, GPU&);
+template void ConvertCompressedTexture<outputFmt_RGB6A5>(u32, u32, u32*, u32, u32, u32, GPU&, const WinxCapture::CompressedView*);
 
 template <int outputFmt, int X, int Y>
 void ConvertAXIYTexture(u32 width, u32 height, u32* output, u32 addr, u32 palAddr, GPU& gpu)

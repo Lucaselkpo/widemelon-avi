@@ -22,6 +22,7 @@
 #include <array>
 #include <memory>
 
+#include "WinxCapture.h"
 #include "Savestate.h"
 #include "FIFO.h"
 
@@ -302,8 +303,8 @@ public:
     Polygon* LastStripPolygon = nullptr;
     u32 NumOpaquePolygons = 0;
 
-    Vertex VertexRAM[6144 * 2] {};
-    Polygon PolygonRAM[2048 * 2] {};
+    Vertex VertexRAM[WinxCapture::VertexCapacity * 2] {};
+    Polygon PolygonRAM[WinxCapture::PolygonCapacity * 2] {};
 
     Vertex* CurVertexRAM = nullptr;
     Polygon* CurPolygonRAM = nullptr;
@@ -311,7 +312,7 @@ public:
     u32 NumPolygons = 0;
     u32 CurRAMBank = 0;
 
-    std::array<Polygon*,2048> RenderPolygonRAM {};
+    std::array<Polygon*, WinxCapture::PolygonCapacity> RenderPolygonRAM {};
     u32 RenderNumPolygons = 0;
 
     u32 FlushRequest = 0;
