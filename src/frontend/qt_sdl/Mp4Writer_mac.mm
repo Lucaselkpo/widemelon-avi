@@ -66,7 +66,12 @@ struct Mp4Writer::Impl
             if (!progressed)
             {
                 if (std::chrono::steady_clock::now() >= deadline)
-                { error = "The MP4 encoder stopped responding; recording was stopped without dropping frames."; return false; }
+                {
+                    error = "MP4 encoder backpressure timeout at frame " + std::to_string(videoFrames) +
+                        " (video pending=" + std::to_string(needVideo) + ", audio pending=" +
+                        std::to_string(needAudio) + "). " + describe(writer.error);
+                    return false;
+                }
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
             }
         }
@@ -135,7 +140,9 @@ bool Mp4Writer::open(const std::string& path, int width, int height)
             if (![state->writer canApplyOutputSettings:videoSettings forMediaType:AVMediaTypeVideo])
             { error = "H.264 cannot encode this resolution. Reduce the internal render scale."; return false; }
             state->video = [[AVAssetWriterInput alloc] initWithMediaType:AVMediaTypeVideo outputSettings:videoSettings];
-            state->video.expectsMediaDataInRealTime = NO;
+            // The emulator pushes live samples. This controls input readiness,
+            // not timestamps: we always wait for space and never discard data.
+            state->video.expectsMediaDataInRealTime = YES;
             state->video.mediaTimeScale = Rate;
             NSDictionary* attributes = @{
                 (__bridge NSString*)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
@@ -157,7 +164,7 @@ bool Mp4Writer::open(const std::string& path, int width, int height)
                 AVSampleRateKey: @48000, AVNumberOfChannelsKey: @2, AVEncoderBitRateKey: @256000};
             state->audio = [[AVAssetWriterInput alloc] initWithMediaType:AVMediaTypeAudio
                 outputSettings:audioSettings sourceFormatHint:state->pcmFormat];
-            state->audio.expectsMediaDataInRealTime = NO;
+            state->audio.expectsMediaDataInRealTime = YES;
             if (![state->writer canAddInput:state->video] || ![state->writer canAddInput:state->audio])
             { error = "Cannot add the H.264/AAC tracks to the MP4 file."; return false; }
             [state->writer addInput:state->video];
