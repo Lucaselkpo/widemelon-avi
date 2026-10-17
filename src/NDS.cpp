@@ -457,7 +457,7 @@ void NDS::Reset()
     }
     else
     {
-        ARM9ClockShift = 1;
+        ARM9ClockShift = 1 + WinxCapture::PowerShift(ConsoleType);
         MainRAMMask = 0x3FFFFF;
     }
     // has to be called before InitTimings

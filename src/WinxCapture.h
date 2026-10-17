@@ -33,6 +33,28 @@ constexpr u32 ResourceEnd = 0x02E00000;
 constexpr u32 PolygonCapacity = 16384;
 constexpr u32 VertexCapacity = 49152;
 
+// Additional ARM9/bus and geometry work per video tick. The ARM7, audio,
+// scanlines and system timers retain their original clock. Explicitly scoped
+// to the DS capture profile; DSi clock switching keeps its native semantics.
+inline u32 PowerShift() noexcept
+{
+    static const u32 shift = [] {
+        const char* value = std::getenv("WIDEMELON_WINX_POWER");
+        if (!value) return 3u; // Eight times the native work budget for L0.
+        if (std::strcmp(value, "2") == 0) return 1u;
+        if (std::strcmp(value, "4") == 0) return 2u;
+        if (std::strcmp(value, "8") == 0) return 3u;
+        if (std::strcmp(value, "16") == 0) return 4u;
+        return 0u;
+    }();
+    return Enabled() ? shift : 0;
+}
+
+inline u32 PowerShift(int consoleType) noexcept
+{
+    return consoleType == 0 ? PowerShift() : 0;
+}
+
 inline u32 RAMMask(u32 address, u32 nativeMask) noexcept
 {
     return Enabled() && address >= ResourceStart && address < ResourceEnd

@@ -17,6 +17,24 @@ if(BUILD_TESTING)
     target_include_directories(profile_test PRIVATE ../src)
     add_executable(winx_capture_test winx_capture_test.cpp)
     target_include_directories(winx_capture_test PRIVATE ../src)
+    add_executable(winx_power_test winx_power_test.cpp)
+    target_include_directories(winx_power_test PRIVATE ../src)
+    foreach(power 1 2 4 8 16)
+        add_test(NAME winx_power_${power} COMMAND ${CMAKE_COMMAND} -E env
+            WIDEMELON_WINX_L0=1 WIDEMELON_WINX_POWER=${power}
+            $<TARGET_FILE:winx_power_test> ${power})
+    endforeach()
+    foreach(bad 0 3 32 -1 garbage 8x)
+        add_test(NAME winx_power_invalid_${bad} COMMAND ${CMAKE_COMMAND} -E env
+            WIDEMELON_WINX_L0=1 WIDEMELON_WINX_POWER=${bad}
+            $<TARGET_FILE:winx_power_test> 1)
+    endforeach()
+    add_test(NAME winx_power_default COMMAND ${CMAKE_COMMAND} -E env
+        --unset=WIDEMELON_WINX_POWER WIDEMELON_WINX_L0=1
+        $<TARGET_FILE:winx_power_test> 8)
+    add_test(NAME winx_power_profile_disabled COMMAND ${CMAKE_COMMAND} -E env
+        WIDEMELON_WINX_L0=0 WIDEMELON_WINX_POWER=16
+        $<TARGET_FILE:winx_power_test> 1)
     add_executable(winx_capture_default_test winx_capture_test.cpp)
     target_include_directories(winx_capture_default_test PRIVATE ../src)
     target_compile_definitions(winx_capture_default_test PRIVATE WIDEMELON_WINX_L0_DEFAULT=1)

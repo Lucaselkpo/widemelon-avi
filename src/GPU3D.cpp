@@ -2345,7 +2345,8 @@ void GPU3D::ExecuteCommand() noexcept
 s32 GPU3D::CyclesToRunFor() const noexcept
 {
     if (CycleCount < 0) return 0;
-    return CycleCount;
+    const u32 shift = WinxCapture::PowerShift(NDS.ConsoleType);
+    return (u32(CycleCount) + (1u << shift) - 1) >> shift;
 }
 
 void GPU3D::FinishWork(s32 cycles) noexcept
@@ -2372,7 +2373,7 @@ void GPU3D::Run() noexcept
     }
 
     s32 cycles = (NDS.ARM9Timestamp >> NDS.ARM9ClockShift) - Timestamp;
-    CycleCount -= cycles;
+    CycleCount -= cycles * (1 << WinxCapture::PowerShift(NDS.ConsoleType));
     Timestamp = NDS.ARM9Timestamp >> NDS.ARM9ClockShift;
 
     if (CycleCount <= 0)

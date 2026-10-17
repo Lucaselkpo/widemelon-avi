@@ -4,12 +4,14 @@
 # WideMelon Winx L0 + AVI + Layers para Apple Silicon
 
 Aplicación nativa arm64 para Mac con M1 o posterior y macOS 13 o posterior.
+Esta revisión añade un presupuesto de cálculo virtual de 8× para L0.
 Conserva el grabador AVI, los controles de capas BG0–BG3/OBJ y el soporte
 de memoria, geometría y texturas L0 de la distribución de Windows.
 
 ## Instalar y abrir
 
 1. Abre el archivo DMG y arrastra WideMelon a Aplicaciones.
+   Cierra la versión anterior antes de reemplazarla y abre la copia nueva.
 2. Abre WideMelon desde Aplicaciones. L0 está activado en esta distribución;
    no necesitas un BAT, Terminal ni Rosetta.
 3. Carga tu misma ROM con el parche L0 v3 que ya comprobaste en Windows.
@@ -17,6 +19,32 @@ de memoria, geometría y texturas L0 de la distribución de Windows.
    estados de emulación anteriores; puedes usar el guardado normal del juego.
 4. El perfil selecciona OpenGL clásico y el intérprete automáticamente.
    Ajusta el encuadre y la escala desde los controles habituales de WideMelon.
+
+## Corrección de la lentitud de las animaciones
+
+La revisión anterior ampliaba memoria y capacidad de geometría, pero mantenía
+la velocidad de cálculo de la DS. Con todos los L0, el juego podía tardar dos
+fotogramas de vídeo en actualizar las animaciones, aunque la música avanzase.
+El AVI conservaba esos fotogramas repetidos.
+
+Esta revisión permite ocho veces más trabajo de ARM9, acceso a memoria de CPU
+y geometría por unidad de tiempo emulado. ARM7, sonido, temporizadores y
+barrido de vídeo mantienen su reloj. No cambia la velocidad física del Mac.
+El resultado se verifica comparando avance de animación, repetición de imagen
+3D, ciclos de vídeo y muestras de audio con la ROM original y la v3.
+En un tramo de 1800 fotogramas de la escena inicial, la revisión anterior
+repitió 766 imágenes 3D; con 8× fueron cero. El número de muestras de audio
+fue idéntico en ambas pruebas y en la ROM original. Esta comprobación no
+abarca todas las canciones ni todas las transformaciones.
+
+Abre la misma ROM v3 desde cero en la nueva aplicación. La corrección está
+activada por defecto. El Mac puede tardar más en producir cada fotograma;
+la grabación sigue conservando todos. No cargues estados de la revisión anterior.
+
+Para diagnóstico desde Terminal, `WIDEMELON_WINX_POWER` admite `1`, `2`, `4`,
+`8` y `16`. El valor `1` restaura el presupuesto anterior; sin variable se
+usa `8`. Los valores no válidos vuelven al presupuesto nativo. Este ajuste
+solo actúa con L0 activado en modo DS; no altera el reloj de DSi.
 
 La aplicación está firmada localmente (ad hoc), sin notarización de Apple.
 Si macOS bloquea la primera apertura, intenta abrirla una vez y después ve a
