@@ -69,6 +69,10 @@ cmake_dependent_option(ENABLE_JIT "Enable JIT recompiler" ON
     "ARCHITECTURE STREQUAL x86_64 OR ARCHITECTURE STREQUAL ARM64;NOT ARCHITECTURE STREQUAL x86_64 OR NOT APPLE" OFF)
 cmake_dependent_option(ENABLE_JIT_PROFILING "Enable JIT profiling with VTune" OFF "ENABLE_JIT" OFF)
 option(ENABLE_OGLRENDERER "Enable OpenGL renderer" ON)
+option(WIDEMELON_WINX_L0_DEFAULT "Enable the Winx L0 capture profile by default" OFF)
+if(WIDEMELON_WINX_L0_DEFAULT)
+    add_compile_definitions(WIDEMELON_WINX_L0_DEFAULT=1)
+endif()
 
 check_ipo_supported(RESULT IPO_SUPPORTED)
 cmake_dependent_option(ENABLE_LTO_RELEASE "Enable link-time optimizations for release builds" ON "IPO_SUPPORTED" OFF)

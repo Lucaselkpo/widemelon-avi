@@ -1,0 +1,141 @@
+# Copyright (C) 2026 WideMelon contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: WideMelon Winx L0 AVI Layers - macOS Apple Silicon
+
+on:
+  push:
+    branches: [feature/winx-l0-macos-arm64]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winx-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos-arm64:
+    runs-on: macos-15
+    timeout-minutes: 180
+    env:
+      VCPKG_BINARY_SOURCES: clear
+      VCPKG_MAX_CONCURRENCY: 3
+      MELONDS_GIT_BRANCH: ${{ github.ref }}
+      MELONDS_GIT_HASH: ${{ github.sha }}
+      MELONDS_BUILD_PROVIDER: GitHub Actions
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Verify Apple Silicon and capture features
+        run: |
+          test "$(uname -m)" = arm64
+          python3 - <<'PY'
+          from pathlib import Path
+          window = Path('src/frontend/qt_sdl/Window.cpp').read_text()
+          for control in ('Hide OBJ on both engines', 'Show all layers', 'Record uncompressed AVI'):
+              assert control in window, control
+          assert Path('src/frontend/qt_sdl/FrameRecorder.cpp').is_file()
+          PY
+      - name: Install build tools
+        run: brew install autoconf automake autoconf-archive libtool ninja pkg-config
+      - name: Check out pinned vcpkg
+        uses: actions/checkout@v6
+        with:
+          repository: microsoft/vcpkg
+          ref: 9b965a116838c6cdcd36bca60d1b81b030c8ab8d
+          path: .deps/vcpkg
+      - name: Restore dependencies and their sources
+        id: deps
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .deps/vcpkg/downloads
+            build/native/vcpkg_installed
+          key: native-macos-15-arm64-osx-13-release-${{ hashFiles('vcpkg.json', 'cmake/overlay-ports/**', 'cmake/overlay-triplets/**') }}
+          restore-keys: native-macos-15-arm64-osx-13-release-
+      - name: Configure native capture distribution
+        run: |
+          cmake --preset release-mac-arm64 -B build/native \
+            -DVCPKG_ROOT="$GITHUB_WORKSPACE/.deps/vcpkg" \
+            -DUSE_RECOMMENDED_TRIPLETS=OFF \
+            -DVCPKG_TARGET_TRIPLET=arm64-osx-13-release \
+            -DVCPKG_HOST_TRIPLET=arm64-osx-13-release \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DENABLE_LTO_RELEASE=OFF \
+            -DMELONDS_EMBED_BUILD_INFO=ON \
+            -DWIDEMELON_WINX_L0_DEFAULT=ON -DENABLE_JIT=OFF
+      - name: Save dependencies and their sources
+        if: always() && steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .deps/vcpkg/downloads
+            build/native/vcpkg_installed
+          key: ${{ steps.deps.outputs.cache-primary-key }}
+      - name: Build application
+        run: cmake --build build/native --parallel 3
+      - name: Build and run tests
+        run: |
+          cmake -S tests -B build/tests -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DUSE_QT6=ON -DVCPKG_MANIFEST_MODE=OFF \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/.deps/vcpkg/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_INSTALLED_DIR="$GITHUB_WORKSPACE/build/native/vcpkg_installed" \
+            -DVCPKG_TARGET_TRIPLET=arm64-osx-13-release \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+          cmake --build build/tests --parallel 3
+          ctest --test-dir build/tests --output-on-failure
+          clang++ -std=c++17 -O2 tests/avi_writer_smoke.cpp \
+            src/frontend/qt_sdl/AviWriter.cpp -o "$RUNNER_TEMP/avi_writer_smoke"
+          "$RUNNER_TEMP/avi_writer_smoke" "$RUNNER_TEMP/smoke.avi"
+      - name: Package app and matching dependency sources
+        run: |
+          python scripts/package-native.py 1.0.4-winx-l0-avi-layers macos-arm64 arm64-osx-13-release
+          cp WINX_MACOS_ES.md dist/LEEME_MAC.md
+          git archive --format=tar.gz --prefix=widemelon-winx-macos-source/ \
+            -o dist/WideMelon-Winx-macOS-source.tar.gz HEAD
+      - name: Verify bundle, disk image and native launch
+        run: |
+          executable="$PWD/dist/WideMelon.app/Contents/MacOS/WideMelon"
+          test "$(lipo -archs "$executable")" = arm64
+          codesign --verify --deep --strict dist/WideMelon.app
+          hdiutil verify dist/WideMelon-1.0.4-winx-l0-avi-layers-macOS-arm64.dmg
+          otool -L "$executable"
+          "$executable" --help
+          python3 - <<'PY'
+          import os, subprocess
+          env = os.environ.copy()
+          env.pop('WIDEMELON_WINX_L0', None)
+          app = subprocess.Popen(['dist/WideMelon.app/Contents/MacOS/WideMelon'], env=env)
+          try:
+              app.wait(timeout=8)
+              raise RuntimeError(f'Application exited during startup: {app.returncode}')
+          except subprocess.TimeoutExpired:
+              app.terminate()
+              app.wait(timeout=10)
+          PY
+          shasum -a 256 dist/*.dmg > dist/SHA256SUMS.txt
+      - name: Upload M1 distribution
+        uses: actions/upload-artifact@v4
+        with:
+          name: WideMelon-Winx-L0-AVI-Layers-macOS-arm64
+          path: |
+            dist/*.dmg
+            dist/LEEME_MAC.md
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload complete corresponding sources
+        uses: actions/upload-artifact@v4
+        with:
+          name: WideMelon-Winx-L0-macOS-corresponding-source
+          path: dist/*source.tar.gz
+          if-no-files-found: error
+          retention-days: 30

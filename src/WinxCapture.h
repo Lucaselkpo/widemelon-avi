@@ -11,12 +11,18 @@
 
 namespace melonDS::WinxCapture
 {
-// Opt-in, process-wide capture profile. Existing DS mirrors and the DTCM/ARM7
+// Process-wide capture profile, opt-in unless built as a capture distribution.
+// Existing DS mirrors and the DTCM/ARM7
 // areas retain their original mapping; only this unused address window expands.
 inline bool Enabled() noexcept
 {
     static const bool enabled = [] {
         const char* value = std::getenv("WIDEMELON_WINX_L0");
+        // A dedicated app bundle can enable the profile without a launcher.
+        // Explicit environment values still override the distribution default.
+#if defined(WIDEMELON_WINX_L0_DEFAULT) && WIDEMELON_WINX_L0_DEFAULT
+        if (!value) return true;
+#endif
         return value && std::strcmp(value, "1") == 0;
     }();
     return enabled;

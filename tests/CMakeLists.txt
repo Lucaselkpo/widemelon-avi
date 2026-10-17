@@ -17,6 +17,15 @@ if(BUILD_TESTING)
     target_include_directories(profile_test PRIVATE ../src)
     add_executable(winx_capture_test winx_capture_test.cpp)
     target_include_directories(winx_capture_test PRIVATE ../src)
+    add_executable(winx_capture_default_test winx_capture_test.cpp)
+    target_include_directories(winx_capture_default_test PRIVATE ../src)
+    target_compile_definitions(winx_capture_default_test PRIVATE WIDEMELON_WINX_L0_DEFAULT=1)
+    add_test(NAME winx_capture_distribution_default COMMAND ${CMAKE_COMMAND} -E env
+        --unset=WIDEMELON_WINX_L0 $<TARGET_FILE:winx_capture_default_test> 1)
+    add_test(NAME winx_capture_distribution_override COMMAND ${CMAKE_COMMAND} -E env
+        WIDEMELON_WINX_L0=0 $<TARGET_FILE:winx_capture_default_test> 0)
+    add_test(NAME winx_capture_distribution_invalid COMMAND ${CMAKE_COMMAND} -E env
+        WIDEMELON_WINX_L0=2 $<TARGET_FILE:winx_capture_default_test> 0)
     add_test(NAME winx_capture_disabled COMMAND ${CMAKE_COMMAND} -E env
         --unset=WIDEMELON_WINX_L0 $<TARGET_FILE:winx_capture_test> 0)
     add_test(NAME winx_capture_enabled COMMAND ${CMAKE_COMMAND} -E env
