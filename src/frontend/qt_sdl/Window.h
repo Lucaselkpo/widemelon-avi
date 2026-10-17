@@ -123,6 +123,7 @@ private slots:
     void onImportSavefile();
     void onQuit();
     void onStartFrameRecording();
+    void onStartMp4Recording();
     void onStopFrameRecording();
 
     void onPause(bool checked);
@@ -237,6 +238,7 @@ private:
     EmuInstance* emuInstance;
     EmuThread* emuThread;
     FrameRecorder frameRecorder;
+    void startFrameRecording(FrameRecorder::Format format);
 
     Config::Table& globalCfg;
     Config::Table& localCfg;
@@ -263,6 +265,7 @@ public:
     QAction* actOpenConfig;
     QAction* actQuit;
     QAction* actStartFrameRecording = nullptr;
+    QAction* actStartMp4Recording = nullptr;
     QAction* actStopFrameRecording = nullptr;
 
     QAction* actPause;

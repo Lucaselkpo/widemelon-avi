@@ -58,7 +58,30 @@ Usa **View > Graphics Layers > Hide OBJ on both engines**.
 por separado en Engine A y Engine B. Los cambios de capas afectan a la imagen
 capturada por AVI; ocultar OBJ también oculta los demás sprites de esa capa.
 
-## Grabar todos los fotogramas
+## MP4 H.264 con audio en un solo archivo
+
+Usa **File > Record MP4 (H.264 + audio, 50,000 kb/s)...**. Elige pantalla
+superior, inferior o ambas y guarda el archivo `.mp4`. Detén la grabación con
+**File > Stop recording** y espera a que termine de cerrar el archivo.
+
+El vídeo H.264 tiene un bitrate objetivo de **50.000 kb/s (50 Mb/s)**; el
+bitrate efectivo puede variar con la imagen. El audio del juego es AAC
+estéreo a 48 kHz y 256 kb/s. Se usa el codificador nativo de macOS, con
+aceleración de hardware cuando está disponible. No requiere instalar FFmpeg.
+
+El vídeo usa un contador de fotogramas emulados y el audio un remuestreador
+independiente de los altavoces. Si el codificador necesita tiempo, la emulación
+espera: no se descartan imágenes para alcanzar la velocidad de reproducción.
+Pausar el juego no añade tiempo al archivo. El MP4 se mantiene en **un único
+archivo**, sin los cortes de 1 GiB del AVI. Espera unos 375 MB/minuto de vídeo
+al bitrate solicitado, más el audio; las escenas simples pueden ocupar menos.
+
+La imagen se captura a la resolución interna elegida, incluyendo los controles
+de capas OBJ/BG. Si el codificador H.264 del Mac no admite una resolución,
+reduce la escala de renderizado. Las pruebas comprueban códecs, número y orden
+de fotogramas, orientación, audio, duración y selección de las dos pantallas.
+
+## AVI sin compresión
 
 Usa **File > Record uncompressed AVI...** y detén la grabación desde el mismo
 menú. Se escribe un fotograma por paso emulado, aunque el juego vaya lento.

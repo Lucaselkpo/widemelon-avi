@@ -1219,11 +1219,12 @@ void ScreenPanelGL::drawScreen()
         // This is intentionally before window composition, OSD and SwapBuffers:
         // resizing/minimizing the window cannot affect captured resolution.
         if (!ramFramebuffers && mainWindow->getWindowID() == 0 &&
-            emuThread->emuIsRunning() &&
             mainWindow->getFrameRecorder().isRecording())
         {
-            mainWindow->getFrameRecorder().captureTexture(
-                phoneSourceTexture, phoneSourceWidth, phoneSourceHeight);
+            auto& recorder = mainWindow->getFrameRecorder();
+            if (!recorder.captureTexture(phoneSourceTexture, phoneSourceWidth, phoneSourceHeight) &&
+                !recorder.isRecording())
+                QMetaObject::invokeMethod(mainWindow, "onStopFrameRecording", Qt::QueuedConnection);
         }
 
         screenSettingsLock.lock();

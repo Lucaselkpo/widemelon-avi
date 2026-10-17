@@ -373,7 +373,11 @@ MainWindow::MainWindow(int id, EmuInstance* inst, QWidget* parent) :
 
             actStartFrameRecording = menu->addAction("Record uncompressed AVI...");
             connect(actStartFrameRecording, &QAction::triggered, this, &MainWindow::onStartFrameRecording);
-            actStopFrameRecording = menu->addAction("Stop AVI recording");
+#ifdef __APPLE__
+            actStartMp4Recording = menu->addAction("Record MP4 (H.264 + audio, 50,000 kb/s)...");
+            connect(actStartMp4Recording, &QAction::triggered, this, &MainWindow::onStartMp4Recording);
+#endif
+            actStopFrameRecording = menu->addAction("Stop recording");
             connect(actStopFrameRecording, &QAction::triggered, this, &MainWindow::onStopFrameRecording);
             actStopFrameRecording->setEnabled(false);
             menu->addSeparator();
@@ -755,6 +759,7 @@ MainWindow::MainWindow(int id, EmuInstance* inst, QWidget* parent) :
         actStop->setEnabled(false);
         actFrameStep->setEnabled(false);
         actStartFrameRecording->setEnabled(false);
+        if (actStartMp4Recording) actStartMp4Recording->setEnabled(false);
         actStopFrameRecording->setEnabled(false);
 
         //actDateTime->setEnabled(true);
@@ -2586,11 +2591,22 @@ void MainWindow::onScreenEmphasisToggled()
 
 void MainWindow::onStartFrameRecording()
 {
+    startFrameRecording(FrameRecorder::Format::AVI);
+}
+
+void MainWindow::onStartMp4Recording()
+{
+    startFrameRecording(FrameRecorder::Format::MP4);
+}
+
+void MainWindow::startFrameRecording(FrameRecorder::Format format)
+{
+    const bool mp4 = format == FrameRecorder::Format::MP4;
     if (windowID != 0 || !hasOGL || !emuThread->emuIsActive() ||
         emuInstance->getGlobalConfig().GetInt("3D.Renderer") == renderer3D_Software)
     {
-        QMessageBox::warning(this, "WideMelon AVI recording",
-            "AVI recording requires an active ROM, the primary window and the OpenGL 3D renderer.\n"
+        QMessageBox::warning(this, "WideMelon recording",
+            "Recording requires an active ROM, the primary window and the OpenGL 3D renderer.\n"
             "Select OpenGL in Video settings before recording.");
         return;
     }
@@ -2601,7 +2617,7 @@ void MainWindow::onStartFrameRecording()
     const QStringList options = {"Top screen (widescreen)", "Bottom screen (4:3)",
                                   "Both screens (vertical)"};
     bool accepted = false;
-    const QString choice = QInputDialog::getItem(this, "Record uncompressed AVI",
+    const QString choice = QInputDialog::getItem(this, mp4 ? "Record MP4 with audio" : "Record uncompressed AVI",
         "Which Nintendo DS screen should be recorded?", options, 0, false, &accepted);
     if (!accepted)
     {
@@ -2609,8 +2625,9 @@ void MainWindow::onStartFrameRecording()
         return;
     }
     const QString filename = QFileDialog::getSaveFileName(this,
-        "Save lossless AVI recording", QDir::homePath() + "/widemelon_capture.avi",
-        "Uncompressed AVI (*.avi)");
+        mp4 ? "Save H.264/AAC recording" : "Save lossless AVI recording",
+        QDir::homePath() + (mp4 ? "/widemelon_capture.mp4" : "/widemelon_capture.avi"),
+        mp4 ? "H.264 MP4 (*.mp4)" : "Uncompressed AVI (*.avi)");
     if (filename.isEmpty())
     {
         emuThread->emuUnpause();
@@ -2621,28 +2638,41 @@ void MainWindow::onStartFrameRecording()
     const int srcHeight = 192 * scale;
     const auto screens = choice == options[0] ? FrameRecorder::Screens::Top :
         choice == options[1] ? FrameRecorder::Screens::Bottom : FrameRecorder::Screens::Both;
-    const bool started = frameRecorder.start(filename.endsWith(".avi", Qt::CaseInsensitive) ? filename : filename + ".avi",
-                                              screens, srcWidth, srcHeight);
+    const QString extension = mp4 ? ".mp4" : ".avi";
+    bool started = frameRecorder.start(filename.endsWith(extension, Qt::CaseInsensitive) ? filename : filename + extension,
+                                      screens, srcWidth, srcHeight, format);
+    QString startError = frameRecorder.lastError();
+    if (started && mp4 && !emuInstance->nds->SPU.BeginCaptureAudio())
+    {
+        frameRecorder.stop();
+        startError = "Cannot allocate the recording audio resampler.";
+        started = false;
+    }
     emuThread->emuUnpause();
     if (!started)
     {
-        QMessageBox::warning(this, "WideMelon AVI recording",
-            "Could not start the AVI recorder: " + frameRecorder.lastError());
+        QMessageBox::warning(this, "WideMelon recording", "Could not start recording: " + startError);
         return;
     }
     actStartFrameRecording->setEnabled(false);
+    if (actStartMp4Recording) actStartMp4Recording->setEnabled(false);
     actStopFrameRecording->setEnabled(true);
-    emuInstance->osdAddMessage(0, "Recording uncompressed AVI (video only)");
+    emuInstance->osdAddMessage(0, mp4 ? "Recording MP4: H.264 50 Mb/s + stereo AAC"
+                                   : "Recording uncompressed AVI (video only)");
 }
 
 void MainWindow::onStopFrameRecording()
 {
+    emuThread->emuPause();
+    emuInstance->nds->SPU.EndCaptureAudio();
     frameRecorder.stop();
+    emuThread->emuUnpause();
     actStartFrameRecording->setEnabled(emuThread->emuIsActive());
+    if (actStartMp4Recording) actStartMp4Recording->setEnabled(emuThread->emuIsActive());
     actStopFrameRecording->setEnabled(false);
-    emuInstance->osdAddMessage(0, "AVI recording stopped");
+    emuInstance->osdAddMessage(0, "Recording stopped");
     if (!frameRecorder.lastError().isEmpty())
-        QMessageBox::warning(this, "WideMelon AVI recording", frameRecorder.lastError());
+        QMessageBox::warning(this, "WideMelon recording", frameRecorder.lastError());
 }
 
 void MainWindow::onEmuStart()
@@ -2668,6 +2698,8 @@ void MainWindow::onEmuStart()
     actFrameStep->setEnabled(true);
     if (actStartFrameRecording)
         actStartFrameRecording->setEnabled(!frameRecorder.isRecording() && hasOGL && windowID == 0);
+    if (actStartMp4Recording)
+        actStartMp4Recording->setEnabled(!frameRecorder.isRecording() && hasOGL && windowID == 0);
 
     //actDateTime->setEnabled(false);
     actPowerManagement->setEnabled(true);
@@ -2679,6 +2711,7 @@ void MainWindow::onEmuStop()
 {
     frameRecorder.stop();
     if (actStartFrameRecording) actStartFrameRecording->setEnabled(false);
+    if (actStartMp4Recording) actStartMp4Recording->setEnabled(false);
     if (actStopFrameRecording) actStopFrameRecording->setEnabled(false);
     updateHomePanel();
     if (homePanel)

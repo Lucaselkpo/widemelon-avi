@@ -226,6 +226,7 @@ SPU::SPU(melonDS::NDS& nds, AudioBitDepth bitdepth, AudioInterpolation interpola
 
 SPU::~SPU()
 {
+    EndCaptureAudio();
     if (OutputBuffer != nullptr)
     {
         free(OutputBuffer);
@@ -1006,6 +1007,15 @@ void SPU::Mix(u32 spucycles)
         output[1] &= 0xFFC0;
     }
 
+    if (CaptureLeft)
+    {
+        CaptureTimer += spucycles;
+        blip_add_delta(CaptureLeft, CaptureTimer, int(output[0]) - CaptureLast[0]);
+        blip_add_delta(CaptureRight, CaptureTimer, int(output[1]) - CaptureLast[1]);
+        CaptureLast[0] = output[0];
+        CaptureLast[1] = output[1];
+    }
+
     BlipTimer += spucycles;
 
     if (output[0] != OutputLastSamples[0])
@@ -1049,6 +1059,47 @@ void SPU::BufferAudio()
         }
     }
     Platform::Mutex_Unlock(AudioLock);
+}
+
+bool SPU::BeginCaptureAudio()
+{
+    EndCaptureAudio();
+    CaptureLeft = blip_new(16384);
+    CaptureRight = blip_new(16384);
+    if (!CaptureLeft || !CaptureRight)
+    {
+        EndCaptureAudio();
+        return false;
+    }
+    blip_set_rates(CaptureLeft, 16756991.0, 48000.0);
+    blip_set_rates(CaptureRight, 16756991.0, 48000.0);
+    CaptureTimer = 0;
+    CaptureLast[0] = CaptureLast[1] = 0;
+    return true;
+}
+
+void SPU::EndCaptureAudio()
+{
+    if (CaptureLeft) blip_delete(CaptureLeft);
+    if (CaptureRight) blip_delete(CaptureRight);
+    CaptureLeft = CaptureRight = nullptr;
+    CaptureTimer = 0;
+}
+
+void SPU::TakeCaptureAudio(std::vector<s16>& samples)
+{
+    samples.clear();
+    if (!CaptureLeft) return;
+    blip_end_frame(CaptureLeft, CaptureTimer);
+    blip_end_frame(CaptureRight, CaptureTimer);
+    CaptureTimer = 0;
+    const int count = blip_samples_avail(CaptureLeft);
+    samples.resize(size_t(count) * 2);
+    if (count)
+    {
+        blip_read_samples(CaptureLeft, samples.data(), count, true);
+        blip_read_samples(CaptureRight, samples.data() + 1, count, true);
+    }
 }
 
 void SPU::TrimOutput()

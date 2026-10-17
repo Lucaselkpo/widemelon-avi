@@ -335,6 +335,16 @@ void EmuThread::run()
             else
             {
                 nlines = emuInstance->nds->RunFrame();
+                if (auto* window = emuInstance->getWindow(0))
+                {
+                    auto& recorder = window->getFrameRecorder();
+                    std::vector<s16> pcm;
+                    if (recorder.wantsAudio())
+                        emuInstance->nds->SPU.TakeCaptureAudio(pcm);
+                    else if (emuInstance->nds->SPU.IsCapturingAudio())
+                        emuInstance->nds->SPU.EndCaptureAudio();
+                    if (recorder.isRecording()) recorder.prepareFrame(pcm.data(), pcm.size() / 2);
+                }
             }
 
             if (emuInstance->ndsSave)

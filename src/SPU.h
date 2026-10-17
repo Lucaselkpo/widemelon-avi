@@ -21,6 +21,7 @@
 
 #include "Savestate.h"
 #include "Platform.h"
+#include <vector>
 
 struct blip_t;
 
@@ -256,6 +257,12 @@ public:
     void SetOutputSampleRate(double rate);
     void SetOutputSkew(double skew);
 
+    // Emulation-thread capture, independent of SDL consumption and playback skew.
+    bool BeginCaptureAudio();
+    void EndCaptureAudio();
+    bool IsCapturingAudio() const { return CaptureLeft != nullptr; }
+    void TakeCaptureAudio(std::vector<s16>& samples);
+
     u8 Read8(u32 addr);
     u16 Read16(u32 addr);
     u32 Read32(u32 addr);
@@ -264,6 +271,10 @@ public:
     void Write32(u32 addr, u32 val);
 
 private:
+    blip_t* CaptureLeft = nullptr;
+    blip_t* CaptureRight = nullptr;
+    int CaptureTimer = 0;
+    s16 CaptureLast[2] {};
     u32 OutputBufferSize = 0;
     double OutputSampleRate;
     double OutputSkew = 1.0;
