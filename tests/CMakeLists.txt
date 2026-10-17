@@ -87,7 +87,7 @@ if(BUILD_TESTING)
         set_source_files_properties(../src/frontend/qt_sdl/Mp4Writer_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
         target_include_directories(frame_recorder_smoke PRIVATE ../src ../src/frontend ../src/frontend/qt_sdl)
         target_link_libraries(frame_recorder_smoke PRIVATE Qt${QT_VERSION_MAJOR}::Gui
-            Qt${QT_VERSION_MAJOR}::OpenGL ${MP4_FRAMEWORKS})
+            Qt${QT_VERSION_MAJOR}::OpenGL "-framework OpenGL" ${MP4_FRAMEWORKS})
         add_test(NAME frame_recorder COMMAND frame_recorder_smoke ${CMAKE_CURRENT_BINARY_DIR})
         set_tests_properties(frame_recorder PROPERTIES ENVIRONMENT "WIDEMELON_VIEW_WIDTH=448;QT_QPA_PLATFORM=cocoa" TIMEOUT 90)
         add_test(NAME mp4_capture_top COMMAND mp4_writer_smoke --verify ${CMAKE_CURRENT_BINARY_DIR}/capture_top.mp4 18 448 192 1)

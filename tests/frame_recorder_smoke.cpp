@@ -2,29 +2,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "FrameRecorder.h"
 #include "WideMelon.h"
-#include <QGuiApplication>
-#include <QOpenGLContext>
-#include <QOffscreenSurface>
-#include <QSurfaceFormat>
+#include <QCoreApplication>
+#include <OpenGL/OpenGL.h>
+#include <dlfcn.h>
 #include <cmath>
 #include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <iterator>
 
-static void* proc(const char* name)
-{ return reinterpret_cast<void*>(QOpenGLContext::currentContext()->getProcAddress(name)); }
+static void* proc(const char* name) { return dlsym(RTLD_DEFAULT, name); }
 
 int main(int argc, char** argv)
 {
-    QGuiApplication app(argc, argv);
+    QCoreApplication app(argc, argv);
     if (argc != 2 || WideMelon::Width() != 448) return 1;
-    QSurfaceFormat format;
-    format.setVersion(3, 2); format.setProfile(QSurfaceFormat::CoreProfile);
-    QOpenGLContext context; context.setFormat(format);
-    if (!context.create()) return 2;
-    QOffscreenSurface surface; surface.setFormat(context.format()); surface.create();
-    if (!context.makeCurrent(&surface) || !gladLoadGLLoader(proc)) return 3;
+    const CGLPixelFormatAttribute attributes[] = {kCGLPFAOpenGLProfile,
+        static_cast<CGLPixelFormatAttribute>(kCGLOGLPVersion_3_2_Core), static_cast<CGLPixelFormatAttribute>(0)};
+    CGLPixelFormatObj pixelFormat = nullptr;
+    CGLContextObj context = nullptr;
+    GLint formats = 0;
+    if (CGLChoosePixelFormat(attributes, &pixelFormat, &formats) != kCGLNoError || !pixelFormat ||
+        CGLCreateContext(pixelFormat, nullptr, &context) != kCGLNoError) return 2;
+    if (CGLSetCurrentContext(context) != kCGLNoError || !gladLoadGLLoader(proc)) return 3;
     std::vector<uint8_t> pixels(448 * 192 * 2 * 4, 0);
     for (int layer = 0; layer < 2; ++layer) for (int y = 0; y < 192; ++y) for (int x = 0; x < 448; ++x)
     {
@@ -74,5 +74,8 @@ int main(int argc, char** argv)
         }
     }
     glDeleteTextures(1, &texture);
+    CGLSetCurrentContext(nullptr);
+    CGLDestroyContext(context);
+    CGLDestroyPixelFormat(pixelFormat);
     std::cout << "AVI/MP4 top, bottom, both: correct order, crop and one frame per emulation step\n";
 }
