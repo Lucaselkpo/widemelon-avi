@@ -12,7 +12,9 @@
 #include <mfidl.h>
 #include <mfreadwrite.h>
 #include <mferror.h>
+#include <initguid.h>
 #include <codecapi.h>
+#include <climits>
 #include <wrl/client.h>
 #include <algorithm>
 #include <condition_variable>
@@ -130,6 +132,15 @@ struct Mp4Writer::Impl
             !check(MFSetAttributeRatio(video.Get(), MF_MT_PIXEL_ASPECT_RATIO, 1, 1), "Cannot set square pixels") ||
             !check(sink->AddStream(video.Get(), &videoStream), "Cannot add H.264 track")) return false;
 
+        // High-profile hardware/software encoders may enable B pictures by
+        // default. Disable reordering and adaptive frame-rate changes before
+        // setting the input format: every emulation frame keeps its own PTS.
+        ComPtr<IMFAttributes> encoding;
+        if (!check(MFCreateAttributes(&encoding, 4), "Cannot create H.264 encoding parameters") ||
+            !check(encoding->SetUINT32(CODECAPI_AVEncMPVDefaultBPictureCount, 0), "Cannot disable H.264 frame reordering") ||
+            !check(encoding->SetUINT32(CODECAPI_AVEncAdaptiveMode, eAVEncAdaptiveMode_None), "Cannot disable adaptive frame dropping") ||
+            !check(encoding->SetUINT32(CODECAPI_AVEncCommonRateControlMode, eAVEncCommonRateControlMode_UnconstrainedVBR), "Cannot select bitrate control") ||
+            !check(encoding->SetUINT32(CODECAPI_AVEncCommonMeanBitRate, 50000000), "Cannot set encoder target bitrate")) return false;
         ComPtr<IMFMediaType> input;
         if (!check(MFCreateMediaType(&input), "Cannot create RGB input") ||
             !check(input->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video), "Cannot set RGB type") ||
@@ -139,7 +150,7 @@ struct Mp4Writer::Impl
             !check(MFSetAttributeSize(input.Get(), MF_MT_FRAME_SIZE, width, height), "Cannot set RGB dimensions") ||
             !check(MFSetAttributeRatio(input.Get(), MF_MT_FRAME_RATE, Rate, Scale), "Cannot set RGB rate") ||
             !check(MFSetAttributeRatio(input.Get(), MF_MT_PIXEL_ASPECT_RATIO, 1, 1), "Cannot set RGB aspect ratio") ||
-            !check(sink->SetInputMediaType(videoStream, input.Get(), nullptr), "H.264 cannot encode this render size; try a lower render scale")) return false;
+            !check(sink->SetInputMediaType(videoStream, input.Get(), encoding.Get()), "H.264 cannot encode this render size; try a lower render scale")) return false;
 
         ComPtr<IMFMediaType> audio;
         // The Windows system AAC encoder supports stereo up to 192 kb/s.
