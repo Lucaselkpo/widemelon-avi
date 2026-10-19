@@ -84,13 +84,26 @@ static void verify(const std::string& path, int frames, int width, int height, i
         require(decoded < frames, "Duplicated video frames");
         if (std::abs(pts / 10000000.0 - decoded / Rate) >= 0.003) throw std::runtime_error("Video timestamp at frame " + std::to_string(decoded) + ": got " + std::to_string(pts) + ", expected " + std::to_string(int64_t(decoded / Rate * 10000000)));
         ComPtr<IMFMediaBuffer> buffer;
-        check(sample->ConvertToContiguousBuffer(&buffer), "Decoded pixels");
-        BYTE* data = nullptr; DWORD count = 0;
-        check(buffer->Lock(&data, nullptr, &count), "Lock decoded pixels");
-        require(count >= size_t(std::abs(stride)) * height, "Truncated decoded frame");
+        check(sample->GetBufferByIndex(0, &buffer), "Decoded pixels");
+        BYTE* data = nullptr; DWORD count = 0; LONG rowStride = stride;
+        ComPtr<IMF2DBuffer> surface;
+        const bool twoD = SUCCEEDED(buffer.As(&surface));
+        if (twoD)
+        {
+            // Decoder surfaces can be wider than the logical frame. Lock2D
+            // exposes their actual pitch and logical top row, including when
+            // RGB storage is bottom-up; MF_MT_DEFAULT_STRIDE is not that pitch.
+            check(surface->Lock2D(&data, &rowStride), "Lock decoded surface");
+            require(std::abs(rowStride) >= width * 4, "Invalid decoded surface stride");
+        }
+        else
+        {
+            check(buffer->Lock(&data, nullptr, &count), "Lock decoded pixels");
+            require(count >= size_t(std::abs(stride)) * height, "Truncated decoded frame");
+            if (rowStride < 0) data += size_t(height - 1) * std::abs(rowStride);
+        }
         const auto pixel = [&](int x, int y) {
-            const int row = stride < 0 ? height - 1 - y : y;
-            return data + size_t(row) * std::abs(stride) + x * 4;
+            return data + ptrdiff_t(y) * rowStride + x * 4;
         };
         if (mode == 0)
         {
@@ -106,7 +119,7 @@ static void verify(const std::string& path, int frames, int width, int height, i
         auto top = pixel(width / 2, height / 4), bottom = pixel(width / 2, height * 3 / 4);
         require(top[topRed ? 2 : 0] > 200 && top[topRed ? 0 : 2] < 50, "Top color/orientation incorrect");
         require(bottom[bottomRed ? 2 : 0] > 200 && bottom[bottomRed ? 0 : 2] < 50, "Bottom color/orientation incorrect");
-        check(buffer->Unlock(), "Unlock decoded pixels");
+        check(twoD ? surface->Unlock2D() : buffer->Unlock(), "Unlock decoded pixels");
         LONGLONG duration = 0;
         check(sample->GetSampleDuration(&duration), "Video frame duration");
         videoEnd = (pts + duration) / 10000000.0;
