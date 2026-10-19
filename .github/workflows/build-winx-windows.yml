@@ -51,7 +51,7 @@ jobs:
             -o "$RUNNER_TEMP/mp4_writer_smoke.exe" -lmfplat -lmfreadwrite -lmfuuid -lole32
           "$RUNNER_TEMP/mp4_writer_smoke.exe" "$RUNNER_TEMP/mp4_smoke.mp4"
           "$RUNNER_TEMP/mp4_writer_smoke.exe" "$RUNNER_TEMP/mp4_wide.mp4" 2736 1536 30
-          "$RUNNER_TEMP/mp4_writer_smoke.exe" "$RUNNER_TEMP/mp4_even.mp4" 342 194 30
+          "$RUNNER_TEMP/mp4_writer_smoke.exe" --generate "$RUNNER_TEMP/mp4_even.mp4" 342 194 30
       - name: Upload encoder diagnostics if the smoke test fails
         if: failure()
         uses: actions/upload-artifact@v4
@@ -108,6 +108,17 @@ jobs:
           clang++ -std=c++17 -O2 tests/avi_writer_smoke.cpp \
             src/frontend/qt_sdl/AviWriter.cpp -o "$RUNNER_TEMP/avi_writer_smoke.exe"
           "$RUNNER_TEMP/avi_writer_smoke.exe" "$RUNNER_TEMP/avi_smoke.avi"
+      - name: Upload generated recording fixtures for independent decoding
+        uses: actions/upload-artifact@v4
+        with:
+          name: Windows-MP4-recording-test-files
+          path: |
+            ${{ runner.temp }}/mp4_smoke.mp4
+            ${{ runner.temp }}/mp4_wide.mp4
+            ${{ runner.temp }}/mp4_even.mp4
+            build/tests/capture_*.mp4
+          if-no-files-found: error
+          retention-days: 7
       - name: Package application, licenses and corresponding sources
         run: |
           python scripts/package-native.py 1.0.4-winx-l0-mp4-audio-power8 windows-x86_64 x64-windows-static-release
@@ -162,3 +173,25 @@ jobs:
           path: dist/*source.tar.gz
           if-no-files-found: error
           retention-days: 30
+
+  independent-mp4-verification:
+    needs: windows-x64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-MP4-recording-test-files
+          path: recordings
+      - name: Install independent decoder if absent
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Verify frame identities, timestamps, composition and stereo audio
+        run: python tests/verify_windows_mp4.py recordings

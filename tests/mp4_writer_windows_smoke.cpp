@@ -192,6 +192,8 @@ int main(int argc, char** argv)
     {
         check(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED), "COM STA initialization");
         check(MFStartup(MF_VERSION), "Media Foundation initialization");
+        const bool generateOnly = argc > 1 && std::string(argv[1]) == "--generate";
+        if (generateOnly) { --argc; ++argv; }
         if (argc == 7 && std::string(argv[1]) == "--verify")
         {
             verify(argv[2], std::stoi(argv[3]), std::stoi(argv[4]), std::stoi(argv[5]), std::stoi(argv[6]));
@@ -235,7 +237,8 @@ int main(int argc, char** argv)
             });
             emulation.join();
             if (!ok || !writer.close()) throw std::runtime_error(writer.lastError());
-            verify(argv[1], frames, width, height, 0);
+            if (!generateOnly) verify(argv[1], frames, width, height, 0);
+            else std::cout << "Generated " << frames << " frames for independent cropped-size decoder verification\n";
         }
         MFShutdown(); CoUninitialize(); return 0;
     }
