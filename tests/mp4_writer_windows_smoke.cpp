@@ -70,9 +70,13 @@ static void verify(const std::string& path, int frames, int width, int height, i
     check(MFCreateMediaType(&rgb), "RGB decoder type");
     check(rgb->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video), "RGB major type");
     check(rgb->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_RGB32), "RGB subtype");
+    check(MFSetAttributeSize(rgb.Get(), MF_MT_FRAME_SIZE, width, height), "Requested decoded dimensions");
     check(input->SetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, nullptr, rgb.Get()), "Decode RGB32");
     rgb.Reset();
     check(input->GetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, &rgb), "Decoded video type");
+    UINT32 decodedWidth = 0, decodedHeight = 0;
+    check(MFGetAttributeSize(rgb.Get(), MF_MT_FRAME_SIZE, &decodedWidth, &decodedHeight), "Decoded dimensions");
+    std::cout << "Decoded RGB " << decodedWidth << "x" << decodedHeight << std::endl;
     const LONG stride = static_cast<LONG>(MFGetAttributeUINT32(rgb.Get(), MF_MT_DEFAULT_STRIDE, width * 4));
     int decoded = 0; double videoEnd = 0;
     for (;;)
@@ -113,7 +117,7 @@ static void verify(const std::string& path, int frames, int width, int height, i
                 auto p = pixel(16 + bit * 28, 12);
                 if ((int(p[0]) + p[1] + p[2]) / 3 > 127) identity |= 1 << bit;
             }
-            require(identity == unsigned(decoded % 256), "Frame skipped, reordered or repeated");
+            if (identity != unsigned(decoded % 256)) throw std::runtime_error("Frame identity mismatch: got " + std::to_string(identity) + ", expected " + std::to_string(decoded % 256) + ", decoded size " + std::to_string(decodedWidth) + "x" + std::to_string(decodedHeight) + ", stride " + std::to_string(rowStride) + ", 2D=" + std::to_string(twoD));
         }
         const bool topRed = mode != 2, bottomRed = mode == 1;
         auto top = pixel(width / 2, height / 4), bottom = pixel(width / 2, height * 3 / 4);
