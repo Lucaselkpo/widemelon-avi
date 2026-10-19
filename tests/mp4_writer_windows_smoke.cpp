@@ -1,8 +1,12 @@
 // Copyright (C) 2026 WideMelon contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Mp4Writer.h"
+#ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include <windows.h>
 #include <mfapi.h>
 #include <mfidl.h>
@@ -78,7 +82,7 @@ static void verify(const std::string& path, int frames, int width, int height, i
         if (flags & MF_SOURCE_READERF_ENDOFSTREAM) break;
         if (!sample) continue;
         require(decoded < frames, "Duplicated video frames");
-        require(std::abs(pts / 10000000.0 - decoded / Rate) < 0.003, "Wrong emulation video timestamp");
+        if (std::abs(pts / 10000000.0 - decoded / Rate) >= 0.003) throw std::runtime_error("Video timestamp at frame " + std::to_string(decoded) + ": got " + std::to_string(pts) + ", expected " + std::to_string(int64_t(decoded / Rate * 10000000)));
         ComPtr<IMFMediaBuffer> buffer;
         check(sample->ConvertToContiguousBuffer(&buffer), "Decoded pixels");
         BYTE* data = nullptr; DWORD count = 0;

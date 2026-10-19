@@ -52,6 +52,14 @@ jobs:
           "$RUNNER_TEMP/mp4_writer_smoke.exe" "$RUNNER_TEMP/mp4_smoke.mp4"
           "$RUNNER_TEMP/mp4_writer_smoke.exe" "$RUNNER_TEMP/mp4_wide.mp4" 2736 1536 30
           "$RUNNER_TEMP/mp4_writer_smoke.exe" "$RUNNER_TEMP/mp4_even.mp4" 342 194 30
+      - name: Upload encoder diagnostics if the smoke test fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Windows-MP4-encoder-diagnostics
+          path: ${{ runner.temp }}/mp4_*.mp4
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Check out pinned vcpkg
         uses: actions/checkout@v6
         with:
@@ -77,7 +85,7 @@ jobs:
             -DENABLE_LTO_RELEASE=OFF -DMELONDS_EMBED_BUILD_INFO=ON \
             -DWIDEMELON_WINX_L0_DEFAULT=ON -DENABLE_JIT=OFF
       - name: Save dependencies and matching source downloads
-        if: always() && steps.deps.outputs.cache-hit != 'true'
+        if: always() && steps.deps.outcome == 'success' && steps.deps.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
