@@ -123,6 +123,8 @@ target_link_libraries(melonDS PRIVATE net-utils)
 
 if (WIN32)
     target_link_libraries(melonDS PUBLIC opengl32)
+    target_sources(melonDS PRIVATE Mp4Writer_win.cpp)
+    target_link_libraries(melonDS PRIVATE mfplat mfreadwrite mfuuid ole32)
 
     target_sources(melonDS PRIVATE
         ../duckstation/gl/context_wgl.cpp
@@ -196,7 +198,7 @@ else()
     add_compile_definitions(QAPPLICATION_CLASS=QApplication)
 endif()
 
-if(NOT APPLE)
+if(NOT APPLE AND NOT WIN32)
     target_sources(melonDS PRIVATE Mp4Writer_stub.cpp)
 endif()
 

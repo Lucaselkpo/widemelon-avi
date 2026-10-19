@@ -1,0 +1,156 @@
+# Copyright (C) 2026 WideMelon contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: WideMelon Winx L0 MP4 Audio - Windows x64
+
+on:
+  push:
+    branches: [feature/winx-l0-windows-mp4]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winx-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-x64:
+    runs-on: windows-2025
+    timeout-minutes: 180
+    env:
+      VCPKG_BINARY_SOURCES: clear
+      VCPKG_MAX_CONCURRENCY: 3
+      MELONDS_GIT_BRANCH: ${{ github.ref }}
+      MELONDS_GIT_HASH: ${{ github.sha }}
+      MELONDS_BUILD_PROVIDER: GitHub Actions
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Activate Visual Studio
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Verify capture features and test system H.264/AAC encoder
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          window = Path('src/frontend/qt_sdl/Window.cpp').read_text()
+          for control in ('Hide OBJ on both engines', 'Show all layers', 'Record uncompressed AVI', 'Record MP4'):
+              assert control in window, control
+          PY
+          clang++ -std=c++17 -O2 -DNOMINMAX -DWIN32_LEAN_AND_MEAN \
+            -Isrc/frontend/qt_sdl tests/mp4_writer_windows_smoke.cpp \
+            src/frontend/qt_sdl/Mp4Writer_win.cpp \
+            -o "$RUNNER_TEMP/mp4_writer_smoke.exe" -lmfplat -lmfreadwrite -lmfuuid -lole32
+          "$RUNNER_TEMP/mp4_writer_smoke.exe" "$RUNNER_TEMP/mp4_smoke.mp4"
+          "$RUNNER_TEMP/mp4_writer_smoke.exe" "$RUNNER_TEMP/mp4_wide.mp4" 2736 1536 30
+          "$RUNNER_TEMP/mp4_writer_smoke.exe" "$RUNNER_TEMP/mp4_even.mp4" 342 194 30
+      - name: Check out pinned vcpkg
+        uses: actions/checkout@v6
+        with:
+          repository: microsoft/vcpkg
+          ref: 9b965a116838c6cdcd36bca60d1b81b030c8ab8d
+          path: .deps/vcpkg
+      - name: Restore dependencies and matching source downloads
+        id: deps
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .deps/vcpkg/downloads
+            build/native/vcpkg_installed
+          key: native-windows-2025-x64-windows-static-release-${{ hashFiles('vcpkg.json', 'cmake/overlay-ports/**', 'cmake/overlay-triplets/**') }}
+          restore-keys: native-windows-2025-x64-windows-static-release-
+      - name: Configure Windows capture distribution
+        run: |
+          cmake --preset release-windows-x86_64 -B build/native \
+            -DVCPKG_ROOT="$GITHUB_WORKSPACE/.deps/vcpkg" \
+            -DUSE_RECOMMENDED_TRIPLETS=OFF \
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static-release \
+            -DVCPKG_HOST_TRIPLET=x64-windows-static-release \
+            -DENABLE_LTO_RELEASE=OFF -DMELONDS_EMBED_BUILD_INFO=ON \
+            -DWIDEMELON_WINX_L0_DEFAULT=ON -DENABLE_JIT=OFF
+      - name: Save dependencies and matching source downloads
+        if: always() && steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .deps/vcpkg/downloads
+            build/native/vcpkg_installed
+          key: ${{ steps.deps.outputs.cache-primary-key }}
+      - name: Build application
+        run: cmake --build build/native --parallel 3
+      - name: Build and run recording and regression tests
+        run: |
+          cmake -S tests -B build/tests -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded \
+            -DUSE_QT6=ON -DVCPKG_MANIFEST_MODE=OFF \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/.deps/vcpkg/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_INSTALLED_DIR="$GITHUB_WORKSPACE/build/native/vcpkg_installed" \
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static-release
+          cmake --build build/tests --parallel 3
+          ctest --test-dir build/tests --output-on-failure
+          clang++ -std=c++17 -O2 tests/avi_writer_smoke.cpp \
+            src/frontend/qt_sdl/AviWriter.cpp -o "$RUNNER_TEMP/avi_writer_smoke.exe"
+          "$RUNNER_TEMP/avi_writer_smoke.exe" "$RUNNER_TEMP/avi_smoke.avi"
+      - name: Package application, licenses and corresponding sources
+        run: |
+          python scripts/package-native.py 1.0.4-winx-l0-mp4-audio-power8 windows-x86_64 x64-windows-static-release
+          cmake --install build/native --prefix output
+          cp WINX_WINDOWS_ES.md output/LEEME_WINDOWS.md
+          python - <<'PY'
+          import hashlib, pathlib, shutil
+          out = pathlib.Path('output')
+          licenses = out / 'doc/dependencies'
+          licenses.mkdir(parents=True, exist_ok=True)
+          share = pathlib.Path('build/native/vcpkg_installed/x64-windows-static-release/share')
+          for p in share.glob('*/copyright'):
+              shutil.copy2(p, licenses / (p.parent.name + '.txt'))
+          shutil.copy2('build/native/vcpkg_installed/vcpkg/status', out / 'doc/dependency-versions.txt')
+          (out / 'SOURCE_WINDOWS.txt').write_text(
+              'Modified application and exact dependency sources: this repository, same workflow run, '
+              'artifact WideMelon-Winx-Windows-corresponding-source.\n'
+              'https://github.com/Lucaselkpo/widemelon-avi/actions/workflows/build-winx-windows.yml\n')
+          (out / 'SHA256SUMS.txt').write_text(''.join(
+              hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.relative_to(out).as_posix() + '\n'
+              for p in sorted(out.rglob('*')) if p.is_file() and p.name != 'SHA256SUMS.txt'))
+          PY
+          git archive --format=tar.gz --prefix=widemelon-winx-windows-source/ \
+            -o dist/WideMelon-Winx-Windows-source.tar.gz HEAD
+      - name: Verify portable executable and native startup
+        shell: pwsh
+        run: |
+          $path = (Resolve-Path 'output/widemelon.exe').Path
+          $application = Get-Item -LiteralPath $path
+          if ($application.VersionInfo.ProductName -ne 'WideMelon') { throw 'Unexpected product name' }
+          & dumpbin /dependents $path
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect executable dependencies' }
+          & $path --help
+          if ($LASTEXITCODE -ne 0) { throw 'Help command failed' }
+          $app = Start-Process -FilePath $path -WorkingDirectory (Split-Path $path) -PassThru
+          try {
+            if ($app.WaitForExit(8000)) { throw "Application exited during startup: $($app.ExitCode)" }
+          } finally {
+            if (-not $app.HasExited) { $app.Kill(); $app.WaitForExit() }
+          }
+      - name: Upload Windows distribution
+        uses: actions/upload-artifact@v4
+        with:
+          name: WideMelon-Winx-L0-MP4-Audio-OBJ-Power8-Windows-x86_64
+          path: output/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload complete corresponding sources
+        uses: actions/upload-artifact@v4
+        with:
+          name: WideMelon-Winx-Windows-corresponding-source
+          path: dist/*source.tar.gz
+          if-no-files-found: error
+          retention-days: 30

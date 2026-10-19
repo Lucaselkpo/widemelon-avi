@@ -373,7 +373,7 @@ MainWindow::MainWindow(int id, EmuInstance* inst, QWidget* parent) :
 
             actStartFrameRecording = menu->addAction("Record uncompressed AVI...");
             connect(actStartFrameRecording, &QAction::triggered, this, &MainWindow::onStartFrameRecording);
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(_WIN32)
             actStartMp4Recording = menu->addAction("Record MP4 (H.264 + audio, 50,000 kb/s)...");
             connect(actStartMp4Recording, &QAction::triggered, this, &MainWindow::onStartMp4Recording);
 #endif
