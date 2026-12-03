@@ -60,8 +60,9 @@ El valor predeterminado es 8×. Para diagnóstico se puede iniciar desde CMD con
 el perfil ampliado en otro juego: `set WIDEMELON_WINX_L0=0` antes de ejecutarlo.
 Son ajustes de ese proceso; no es necesario establecerlos para usar Winx.
 
-No se ha añadido aún escalado o reemplazo HD de texturas. Se mantienen los
-assets originales L0 y todas las mejoras que ya estaban implementadas en Mac.
+Se mantienen los assets originales L0 y todas las mejoras que ya estaban
+implementadas en Mac. Los paquetes de texturas HD se instalan aparte; consulta
+«Texturas HD» en `WINX_MACOS_ES.md`.
 
 Las licencias y los componentes están en `doc/`. `SOURCE_WINDOWS.txt` identifica
 el código exacto de esta compilación y sus dependencias.

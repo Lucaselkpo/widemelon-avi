@@ -4,7 +4,7 @@ name: WideMelon Winx L0 AVI Layers - macOS Apple Silicon
 
 on:
   push:
-    branches: [feature/winx-l0-macos-arm64]
+    branches: [feature/winx-l0-macos-arm64, feature/winx-l0-texture-replacement]
   workflow_dispatch:
 
 permissions:
@@ -44,6 +44,7 @@ jobs:
           for control in ('Hide OBJ on both engines', 'Show all layers', 'Record uncompressed AVI', 'Record MP4'):
               assert control in window, control
           assert Path('src/frontend/qt_sdl/FrameRecorder.cpp').is_file()
+          assert 'Replace textures (HD packs)' in Path('src/frontend/qt_sdl/VideoSettingsDialog.ui').read_text()
           PY
       - name: Test native H.264 and AAC encoder
         run: |
@@ -105,7 +106,7 @@ jobs:
           "$RUNNER_TEMP/avi_writer_smoke" "$RUNNER_TEMP/smoke.avi"
       - name: Package app and matching dependency sources
         run: |
-          python scripts/package-native.py 1.0.4-winx-l0-mp4-audio-power8 macos-arm64 arm64-osx-13-release
+          python scripts/package-native.py 1.0.4-winx-l0-mp4-audio-power8-hdtex macos-arm64 arm64-osx-13-release
           cp WINX_MACOS_ES.md dist/LEEME_MAC.md
           git archive --format=tar.gz --prefix=widemelon-winx-macos-source/ \
             -o dist/WideMelon-Winx-macOS-source.tar.gz HEAD
@@ -114,7 +115,7 @@ jobs:
           executable="$PWD/dist/WideMelon.app/Contents/MacOS/WideMelon"
           test "$(lipo -archs "$executable")" = arm64
           codesign --verify --deep --strict dist/WideMelon.app
-          hdiutil verify dist/WideMelon-1.0.4-winx-l0-mp4-audio-power8-macOS-arm64.dmg
+          hdiutil verify dist/WideMelon-1.0.4-winx-l0-mp4-audio-power8-hdtex-macOS-arm64.dmg
           otool -L "$executable"
           "$executable" --help
           python3 - <<'PY'
@@ -133,7 +134,7 @@ jobs:
       - name: Upload M1 distribution
         uses: actions/upload-artifact@v4
         with:
-          name: WideMelon-Winx-L0-MP4-Audio-OBJ-Power8-macOS-arm64
+          name: WideMelon-Winx-L0-MP4-Audio-OBJ-Power8-HDTex-macOS-arm64
           path: |
             dist/*.dmg
             dist/LEEME_MAC.md

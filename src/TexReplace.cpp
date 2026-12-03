@@ -17,18 +17,6 @@ namespace melonDS::TexReplace
 namespace
 {
 
-u16 ReadTex16(const u8* vram, u32 addr)
-{
-    addr &= kTexVRAMSize - 1;
-    return (u16)(vram[addr] | (vram[(addr + 1) & (kTexVRAMSize - 1)] << 8));
-}
-
-u16 ReadPal16(const u8* vram, u32 addr)
-{
-    addr &= kPalVRAMSize - 1;
-    return (u16)(vram[addr] | (vram[(addr + 1) & (kPalVRAMSize - 1)] << 8));
-}
-
 u16 Blend555(u16 c0, u16 c1, u32 w0, u32 w1, u32 den)
 {
     u32 r = ((c0 & 0x1F) * w0 + (c1 & 0x1F) * w1) / den;
@@ -38,7 +26,7 @@ u16 Blend555(u16 c0, u16 c1, u32 w0, u32 w1, u32 den)
 }
 
 // One texel, following the DS sampling rules for each format.
-void Lookup(const u8* tex, const u8* pal, u32 texparam, u32 texpal,
+void Lookup(const Reader& rd, u32 texparam, u32 texpal,
             u32 width, u32 s, u32 t, u16& color, u8& alpha)
 {
     u32 addr = (texparam & 0xFFFF) << 3;
@@ -48,31 +36,31 @@ void Lookup(const u8* tex, const u8* pal, u32 texparam, u32 texpal,
     {
     case 1: // A3I5
     {
-        u8 px = tex[(addr + t * width + s) & (kTexVRAMSize - 1)];
-        color = ReadPal16(pal, (texpal << 4) + ((px & 0x1F) << 1));
+        u8 px = rd.Tex8((addr + t * width + s) & (kTexVRAMSize - 1));
+        color = rd.Pal16((texpal << 4) + ((px & 0x1F) << 1));
         alpha = ((px >> 3) & 0x1C) + (px >> 6);
         return;
     }
     case 2: // 4 colours
     {
-        u8 px = tex[(addr + ((t * width + s) >> 2)) & (kTexVRAMSize - 1)];
+        u8 px = rd.Tex8((addr + ((t * width + s) >> 2)) & (kTexVRAMSize - 1));
         px = (px >> ((s & 0x3) << 1)) & 0x3;
-        color = ReadPal16(pal, (texpal << 3) + (px << 1));
+        color = rd.Pal16((texpal << 3) + (px << 1));
         alpha = px ? 31 : alpha0;
         return;
     }
     case 3: // 16 colours
     {
-        u8 px = tex[(addr + ((t * width + s) >> 1)) & (kTexVRAMSize - 1)];
+        u8 px = rd.Tex8((addr + ((t * width + s) >> 1)) & (kTexVRAMSize - 1));
         px = (s & 0x1) ? (px >> 4) : (px & 0xF);
-        color = ReadPal16(pal, (texpal << 4) + (px << 1));
+        color = rd.Pal16((texpal << 4) + (px << 1));
         alpha = px ? 31 : alpha0;
         return;
     }
     case 4: // 256 colours
     {
-        u8 px = tex[(addr + t * width + s) & (kTexVRAMSize - 1)];
-        color = ReadPal16(pal, (texpal << 4) + (px << 1));
+        u8 px = rd.Tex8((addr + t * width + s) & (kTexVRAMSize - 1));
+        color = rd.Pal16((texpal << 4) + (px << 1));
         alpha = px ? 31 : alpha0;
         return;
     }
@@ -86,13 +74,13 @@ void Lookup(const u8* tex, const u8* pal, u32 texparam, u32 texpal,
 
         u8 val = 0;
         if (vaddr < 0x20000 || vaddr >= 0x40000)
-            val = (u8)(tex[vaddr] >> (2 * (s & 0x3)));
+            val = (u8)(rd.Tex8(vaddr) >> (2 * (s & 0x3)));
 
-        u16 palinfo = ReadTex16(tex, slot1addr);
+        u16 palinfo = rd.Tex16(slot1addr);
         u32 base = (texpal << 4) + ((palinfo & 0x3FFF) << 2);
         u32 mode = palinfo >> 14;
-        u16 c0 = ReadPal16(pal, base);
-        u16 c1 = ReadPal16(pal, base + 2);
+        u16 c0 = rd.Pal16(base);
+        u16 c1 = rd.Pal16(base + 2);
 
         alpha = 31;
         switch (val & 0x3)
@@ -102,10 +90,10 @@ void Lookup(const u8* tex, const u8* pal, u32 texparam, u32 texpal,
         case 2:
             if (mode == 1) color = Blend555(c0, c1, 1, 1, 2);
             else if (mode == 3) color = Blend555(c0, c1, 5, 3, 8);
-            else color = ReadPal16(pal, base + 4);
+            else color = rd.Pal16(base + 4);
             return;
         default:
-            if (mode == 2) color = ReadPal16(pal, base + 6);
+            if (mode == 2) color = rd.Pal16(base + 6);
             else if (mode == 3) color = Blend555(c0, c1, 3, 5, 8);
             else { color = 0; alpha = 0; }
             return;
@@ -113,13 +101,13 @@ void Lookup(const u8* tex, const u8* pal, u32 texparam, u32 texpal,
     }
     case 6: // A5I3
     {
-        u8 px = tex[(addr + t * width + s) & (kTexVRAMSize - 1)];
-        color = ReadPal16(pal, (texpal << 4) + ((px & 0x7) << 1));
+        u8 px = rd.Tex8((addr + t * width + s) & (kTexVRAMSize - 1));
+        color = rd.Pal16((texpal << 4) + ((px & 0x7) << 1));
         alpha = px >> 3;
         return;
     }
     case 7: // direct colour
-        color = ReadTex16(tex, addr + ((t * width + s) << 1));
+        color = rd.Tex16((addr + ((t * width + s) << 1)) & (kTexVRAMSize - 1));
         alpha = (color & 0x8000) ? 31 : 0;
         return;
     default:
@@ -139,6 +127,12 @@ u8 Expand5(u32 c)
 bool Decode(const u8* texVRAM, const u8* palVRAM, u32 texparam, u32 texpal,
             std::vector<u8>& rgba, u32& width, u32& height)
 {
+    return Decode(FlatVRAMReader(texVRAM, palVRAM), texparam, texpal, rgba, width, height);
+}
+
+bool Decode(const Reader& reader, u32 texparam, u32 texpal,
+            std::vector<u8>& rgba, u32& width, u32& height)
+{
     if (((texparam >> 26) & 0x7) == 0)
         return false;
 
@@ -153,7 +147,7 @@ bool Decode(const u8* texVRAM, const u8* palVRAM, u32 texparam, u32 texpal,
         {
             u16 color;
             u8 alpha;
-            Lookup(texVRAM, palVRAM, texparam, texpal, width, s, t, color, alpha);
+            Lookup(reader, texparam, texpal, width, s, t, color, alpha);
             *out++ = Expand5(color & 0x1F);
             *out++ = Expand5((color >> 5) & 0x1F);
             *out++ = Expand5((color >> 10) & 0x1F);

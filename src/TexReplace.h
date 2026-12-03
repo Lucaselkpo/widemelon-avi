@@ -24,9 +24,37 @@ namespace melonDS::TexReplace
 constexpr u32 kTexVRAMSize = 512 * 1024;
 constexpr u32 kPalVRAMSize = 128 * 1024;
 
-// Decodes the texture selected by texparam/texpal from flat texture and palette
-// VRAM into RGBA8 with straight alpha. 5-bit channels expand as (c<<3)|(c>>2)
-// and 5-bit alpha as a*255/31. Returns false for "no texture".
+// Where texture and palette bytes come from. Addresses are DS texture/palette
+// VRAM addresses and may run past the end; readers wrap or remap them.
+class Reader
+{
+public:
+    virtual ~Reader() = default;
+    virtual u8 Tex8(u32 addr) const = 0;
+    virtual u16 Pal16(u32 addr) const = 0;
+    u16 Tex16(u32 addr) const { return (u16)(Tex8(addr) | (Tex8(addr + 1) << 8)); }
+};
+
+// Reads GPU::VRAMFlat_Texture / GPU::VRAMFlat_TexPal style arrays.
+class FlatVRAMReader : public Reader
+{
+public:
+    FlatVRAMReader(const u8* tex, const u8* pal) : Tex(tex), Pal(pal) {}
+    u8 Tex8(u32 addr) const override { return Tex[addr & (kTexVRAMSize - 1)]; }
+    u16 Pal16(u32 addr) const override
+    {
+        return (u16)(Pal[addr & (kPalVRAMSize - 1)] | (Pal[(addr + 1) & (kPalVRAMSize - 1)] << 8));
+    }
+private:
+    const u8* Tex;
+    const u8* Pal;
+};
+
+// Decodes the texture selected by texparam/texpal into RGBA8 with straight
+// alpha. 5-bit channels expand as (c<<3)|(c>>2) and 5-bit alpha as a*255/31.
+// Returns false for "no texture".
+bool Decode(const Reader& reader, u32 texparam, u32 texpal,
+            std::vector<u8>& rgba, u32& width, u32& height);
 bool Decode(const u8* texVRAM, const u8* palVRAM, u32 texparam, u32 texpal,
             std::vector<u8>& rgba, u32& width, u32& height);
 

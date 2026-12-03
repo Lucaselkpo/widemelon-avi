@@ -51,6 +51,23 @@ Si macOS bloquea la primera apertura, intenta abrirla una vez y después ve a
 **Ajustes del Sistema > Privacidad y seguridad > Abrir igualmente**.
 Consulta la guía de Apple: https://support.apple.com/es-es/102445
 
+## Texturas HD (reemplazo de texturas)
+
+Esta versión puede reemplazar las texturas 3D del juego por imágenes PNG más
+grandes, por ejemplo el pack de 373 texturas de Winx Club Rockstars escaladas 4×.
+
+1. Abre la ROM y entra a **Config > Video settings**.
+2. Pulsa **Open texture folder**: se abre la carpeta del juego (`textures/BW3P`).
+3. Copia ahí los PNG del pack, sin cambiarles el nombre.
+4. Activa **Replace textures (HD packs)**. El cambio se ve al instante.
+
+Con el perfil L0, las texturas comprimidas de los modelos se leen del banco de
+texturas virtual, igual que en el renderizado normal, así que los nombres del
+pack coinciden con los del juego. **Dump textures** guarda en `BW3P/dump` cada
+textura que usa el juego con el nombre que necesita su reemplazo. Funciona con
+OpenGL clásico, que es el que usa este perfil; no cambia las capas 2D ni la
+interfaz. Las grabaciones MP4/AVI incluyen las texturas HD.
+
 ## Ocultar sprites OBJ
 
 Usa **View > Graphics Layers > Hide OBJ on both engines**.

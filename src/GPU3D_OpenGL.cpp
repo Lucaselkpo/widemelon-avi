@@ -378,7 +378,62 @@ bool GLRenderer3D::UpdateReplacementTarget(bool vramChanged)
     if (vramChanged)
         ReplacementGeneration++;
 
+    // Winx L0: compressed textures and palettes may come from the texture bank
+    if (WinxCapture::Enabled() && ReplacementWinxGeneration != GPU.WinxTextures.Generation())
+    {
+        ReplacementWinxGeneration = GPU.WinxTextures.Generation();
+        ReplacementCache.clear();
+    }
+
     return changed;
+}
+
+namespace
+{
+// Reads like the texture cache does: VRAM, the Winx L0 texture bank for
+// palettes, and for a banked compressed texture its pixel/index/palette copy.
+class GPUTextureReader : public TexReplace::Reader
+{
+public:
+    explicit GPUTextureReader(const melonDS::GPU& gpu) : GPU(gpu) {}
+
+    void UseCompressedSource(const WinxCapture::CompressedView& source, u32 texAddr, u32 texSize,
+                             u32 indexAddr, u32 palBase)
+    {
+        Source = source;
+        TexAddr = texAddr;
+        TexSize = texSize;
+        IndexAddr = indexAddr;
+        PalBase = palBase;
+    }
+
+    u8 Tex8(u32 addr) const override
+    {
+        addr &= TexReplace::kTexVRAMSize - 1;
+        if (Source.Pixels)
+        {
+            if (addr - TexAddr < TexSize)
+                return Source.Pixels[addr - TexAddr];
+            if (addr - IndexAddr < TexSize / 2)
+                return Source.Indices[addr - IndexAddr];
+        }
+        return GPU.VRAMFlat_Texture[addr];
+    }
+
+    u16 Pal16(u32 addr) const override
+    {
+        if (Source.Pixels)
+            return Source.ReadPalette(addr - PalBase);
+        if (addr & 1)
+            return (u16)(GPU.ReadVRAMFlat_TexPal<u8>(addr) | (GPU.ReadVRAMFlat_TexPal<u8>(addr + 1) << 8));
+        return GPU.ReadVRAMFlat_TexPal<u16>(addr);
+    }
+
+private:
+    const melonDS::GPU& GPU;
+    WinxCapture::CompressedView Source {};
+    u32 TexAddr = 0, TexSize = 0, IndexAddr = 0, PalBase = 0;
+};
 }
 
 GLuint GLRenderer3D::UploadReplacement(const TexReplace::Image& image)
@@ -493,6 +548,18 @@ GLuint GLRenderer3D::LookupReplacement(u32 texparam, u32 texpal, bool& smoothAlp
         entry.Start[2] = (fmt == 2) ? texpal * 8 : texpal * 16;
         entry.Size[2] = palEntries[fmt] * 2;
     }
+    GPUTextureReader reader(GPU);
+    if (fmt == 5 && WinxCapture::Enabled())
+    {
+        auto source = GPU.WinxTextures.Find(texpal * 16, addr, width * height / 4);
+        if (source.Pixels)
+        {
+            // banked texture: invalidated through the bank generation instead
+            reader.UseCompressedSource(source, addr, width * height / 4, entry.Start[1], texpal * 16);
+            entry.Size[0] = entry.Size[1] = entry.Size[2] = 0;
+        }
+    }
+
     for (int i = 0; i < 3; i++)
         if (entry.Size[i])
             entry.Hash[i] = rangeHash(entry, i);
@@ -500,7 +567,7 @@ GLuint GLRenderer3D::LookupReplacement(u32 texparam, u32 texpal, bool& smoothAlp
     entry.SmoothAlpha = (fmt == 1 || fmt == 6);
 
     u32 w, h;
-    if (TexReplace::Decode(GPU.VRAMFlat_Texture, GPU.VRAMFlat_TexPal, texparam, texpal, ReplacementScratch, w, h))
+    if (TexReplace::Decode(reader, texparam, texpal, ReplacementScratch, w, h))
     {
         if (auto image = ReplacementStore.Resolve(ReplacementScratch, w, h, fmt))
             entry.Texture = UploadReplacement(*image);

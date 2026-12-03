@@ -105,6 +105,7 @@ private:
     std::unordered_map<const TexReplace::Image*, GLuint> ReplacementTextures;
     std::vector<u8> ReplacementScratch;
     u32 ReplacementGeneration = 0;
+    u64 ReplacementWinxGeneration = 0;
 
     bool UpdateReplacementTarget(bool vramChanged);
     GLuint LookupReplacement(u32 texparam, u32 texpal, bool& smoothAlpha);
