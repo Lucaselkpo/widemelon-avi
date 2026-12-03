@@ -179,6 +179,37 @@ available as the compatibility profile.
 > [!CAUTION]
 > **Compatibility note:** Widescreen support is game-dependent. It may not work correctly or provide much benefit in every game, because results depend on how that game renders its 3D scene.
 
+## HD texture packs
+
+The classic OpenGL renderer can replace a game's 3D textures with larger PNG
+images. Enable **Replace textures (HD packs)** in **Config > Video settings**;
+the change applies immediately.
+
+Packs live in one folder per game code inside the texture folder, which is
+`textures` in the WideMelon configuration directory (**Open texture folder**
+opens the current game's folder):
+
+```text
+textures/
+└─ BW3P/                          game code from the cartridge header
+   ├─ 645C6A2955BB1D33_fmt5_64x64.png
+   └─ dump/                       written by "Dump textures"
+```
+
+Each file is named `<HASH>_fmt<F>_<W>x<H>.png` after the original texture:
+`HASH` is a 64-bit FNV-1a hash of the top half of the decoded RGBA image, `F`
+the DS texture format, and `W`×`H` the original size. A replacement may be any
+size; integer multiples of the original look best. To make a pack, enable
+**Dump textures**, play the scenes you want, copy files from `dump/` into the
+game folder and edit them without renaming. The naming matches the existing
+melonDS texture-replace fork, so its dumps and packs can be used as they are.
+
+For automated runs, `WIDEMELON_TEXTURE_DIR` sets the texture folder, and
+`WIDEMELON_TEXTURE_REPLACE` and `WIDEMELON_TEXTURE_DUMP` (`0` or `1`) override
+the two settings. Display captures and 2D layers are not replaced, and a texture
+whose pixels a game changes at runtime gets a new name for each version. The software and compute renderers do not load
+packs.
+
 ## Build from source
 
 WideMelon is a C++17 and CMake project. The complete source, pinned dependencies,

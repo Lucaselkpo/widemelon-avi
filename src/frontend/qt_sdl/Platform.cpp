@@ -26,6 +26,7 @@
 #include <QString>
 #include <QDateTime>
 #include <QDir>
+#include <QImage>
 #include <QThread>
 #include <QSemaphore>
 #include <QMutex>
@@ -541,6 +542,29 @@ int Mic_ReadInput(s16* data, int maxlength, void* userdata)
     return ((EmuInstance*)userdata)->micReadInput(data, maxlength);
 }
 
+
+bool LoadImageRGBA8(const std::string& path, u32& width, u32& height, std::vector<u8>& rgba)
+{
+    QImage image(QString::fromStdString(path));
+    if (image.isNull())
+        return false;
+
+    image = image.convertToFormat(QImage::Format_RGBA8888);
+    width = static_cast<u32>(image.width());
+    height = static_cast<u32>(image.height());
+    const size_t rowBytes = static_cast<size_t>(width) * 4;
+    rgba.resize(rowBytes * height);
+    for (u32 y = 0; y < height; y++)
+        memcpy(&rgba[rowBytes * y], image.constScanLine(static_cast<int>(y)), rowBytes);
+    return true;
+}
+
+bool SaveImageRGBA8(const std::string& path, u32 width, u32 height, const u8* rgba)
+{
+    const QImage image(rgba, static_cast<int>(width), static_cast<int>(height),
+                       static_cast<int>(width) * 4, QImage::Format_RGBA8888);
+    return image.save(QString::fromStdString(path), "PNG");
+}
 
 void Camera_Start(int num, void* userdata)
 {

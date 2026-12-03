@@ -23,7 +23,10 @@
 #include <stdio.h>
 #include <string.h>
 #include "NDS.h"
+#include "NDSCart.h"
 #include "GPU.h"
+
+#include <filesystem>
 
 namespace melonDS
 {
@@ -79,6 +82,8 @@ bool GLRenderer3D::BuildRenderShader(bool wbuffer)
     glUniform1i(uni_id, 1);
     uni_id = glGetUniformLocation(prog, "Capture256Texture");
     glUniform1i(uni_id, 2);
+    uni_id = glGetUniformLocation(prog, "ReplacementTexture");
+    glUniform1i(uni_id, 3);
 
     RenderShader[(int)wbuffer] = prog;
 
@@ -294,6 +299,7 @@ GLRenderer3D::~GLRenderer3D()
     assert(glDeleteTextures != nullptr);
 
     Texcache.Reset();
+    ClearReplacements();
 
     glDeleteFramebuffers(1, &MainFramebuffer);
     glDeleteTextures(1, &ColorBufferTex);
@@ -320,7 +326,189 @@ GLRenderer3D::~GLRenderer3D()
 void GLRenderer3D::Reset()
 {
     Texcache.Reset();
+    ClearReplacements();
     ClearBitmapDirty = 0x3;
+}
+
+void GLRenderer3D::SetTextureReplacement(bool replace, bool dump, const std::string& baseDirectory)
+{
+    if (replace == ReplacementRequest.Replace && dump == ReplacementRequest.Dump
+        && baseDirectory == ReplacementRequest.Base)
+        return;
+
+    ReplacementRequest.Replace = replace;
+    ReplacementRequest.Dump = dump;
+    ReplacementRequest.Base = baseDirectory;
+    ReplacementRequest.Dirty = true;
+}
+
+void GLRenderer3D::ClearReplacements()
+{
+    for (auto& [image, tex] : ReplacementTextures)
+        glDeleteTextures(1, &tex);
+    ReplacementTextures.clear();
+    ReplacementCache.clear();
+    ReplacementStore.Clear();
+}
+
+// Applies pending settings and follows the inserted cartridge. Returns true
+// when the replacement state changed and the frame has to be redrawn.
+bool GLRenderer3D::UpdateReplacementTarget(bool vramChanged)
+{
+    std::string game;
+    if (const NDSCart::CartCommon* cart = GPU3D.NDS.GetNDSCart())
+        game = TexReplace::GameFolderName(cart->GetHeader().GameCode);
+
+    bool changed = ReplacementRequest.Dirty || game != ReplacementGame;
+    if (changed)
+    {
+        ReplacementRequest.Dirty = false;
+        ReplacementGame = game;
+        ClearReplacements();
+
+        std::string directory;
+        if (!ReplacementRequest.Base.empty() && !game.empty())
+            directory = (std::filesystem::u8path(ReplacementRequest.Base) / game).u8string();
+        ReplacementStore.Configure(ReplacementRequest.Replace, ReplacementRequest.Dump, directory);
+        if (ReplacementStore.Active())
+            Platform::Log(Platform::LogLevel::Info, "TexReplace: %s%s%s\n", directory.c_str(),
+                ReplacementRequest.Replace ? " [replace]" : "", ReplacementRequest.Dump ? " [dump]" : "");
+    }
+
+    if (vramChanged)
+        ReplacementGeneration++;
+
+    return changed;
+}
+
+GLuint GLRenderer3D::UploadReplacement(const TexReplace::Image& image)
+{
+    auto it = ReplacementTextures.find(&image);
+    if (it != ReplacementTextures.end())
+        return it->second;
+
+    GLint maxSize = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxSize);
+    if ((GLint)image.Width > maxSize || (GLint)image.Height > maxSize)
+    {
+        Platform::Log(Platform::LogLevel::Warn, "TexReplace: %ux%u exceeds GL_MAX_TEXTURE_SIZE\n", image.Width, image.Height);
+        ReplacementTextures.emplace(&image, 0);
+        return 0;
+    }
+
+    GLuint tex;
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, image.Width, image.Height, 1, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, image.RGBA.data());
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+
+    ReplacementTextures.emplace(&image, tex);
+    return tex;
+}
+
+// Returns the GL texture replacing this DS texture, or 0. Entries are checked
+// against the VRAM they were decoded from only on frames where VRAM changed.
+GLuint GLRenderer3D::LookupReplacement(u32 texparam, u32 texpal, bool& smoothAlpha)
+{
+    const u32 fmt = (texparam >> 26) & 0x7;
+    u64 key = texparam;
+    if (fmt != 7)
+    {
+        key |= (u64)texpal << 32;
+        if (fmt == 5)
+            key &= ~((u64)1 << 29);
+    }
+
+    auto hashRange = [](const u8* vram, u32 vramSize, u32 start, u32 size)
+    {
+        u64 hash = 0;
+        start &= vramSize - 1;
+        while (size > 0)
+        {
+            const u32 piece = std::min(size, vramSize - start);
+            hash = XXH64(&vram[start], piece, hash);
+            start = (start + piece) & (vramSize - 1);
+            size -= piece;
+        }
+        return hash;
+    };
+    auto rangeHash = [&](const ReplacementEntry& e, int i)
+    {
+        if (i == 2)
+            return hashRange(GPU.VRAMFlat_TexPal, sizeof(GPU.VRAMFlat_TexPal), e.Start[i], e.Size[i]);
+        return hashRange(GPU.VRAMFlat_Texture, sizeof(GPU.VRAMFlat_Texture), e.Start[i], e.Size[i]);
+    };
+
+    auto it = ReplacementCache.find(key);
+    if (it != ReplacementCache.end())
+    {
+        ReplacementEntry& e = it->second;
+        bool valid = e.Generation == ReplacementGeneration;
+        if (!valid)
+        {
+            valid = true;
+            for (int i = 0; i < 3 && valid; i++)
+                valid = e.Size[i] == 0 || rangeHash(e, i) == e.Hash[i];
+            if (valid)
+                e.Generation = ReplacementGeneration;
+        }
+        if (valid)
+        {
+            smoothAlpha = e.SmoothAlpha;
+            return e.Texture;
+        }
+        ReplacementCache.erase(it);
+    }
+
+    // same VRAM ranges as the texture cache uses for invalidation
+    const u32 width = TextureWidth(texparam), height = TextureHeight(texparam);
+    const u32 addr = (texparam & 0xFFFF) << 3;
+    ReplacementEntry entry {};
+    entry.Start[0] = addr;
+    switch (fmt)
+    {
+    case 1: case 4: case 6: entry.Size[0] = width * height; break;
+    case 2: entry.Size[0] = width * height / 4; break;
+    case 3: entry.Size[0] = width * height / 2; break;
+    case 5: entry.Size[0] = width * height / 4; break;
+    case 7: entry.Size[0] = width * height * 2; break;
+    }
+    if (fmt == 5)
+    {
+        u32 slot1addr = 0x20000 + ((addr & 0x1FFFC) >> 1);
+        if (addr >= 0x40000)
+            slot1addr += 0x10000;
+        entry.Start[1] = slot1addr;
+        entry.Size[1] = width * height / 8;
+        entry.Start[2] = texpal * 16;
+        entry.Size[2] = 0x10000;
+    }
+    else if (fmt != 7)
+    {
+        static const u32 palEntries[8] = {0, 32, 4, 16, 256, 0, 8, 0};
+        entry.Start[2] = (fmt == 2) ? texpal * 8 : texpal * 16;
+        entry.Size[2] = palEntries[fmt] * 2;
+    }
+    for (int i = 0; i < 3; i++)
+        if (entry.Size[i])
+            entry.Hash[i] = rangeHash(entry, i);
+    entry.Generation = ReplacementGeneration;
+    entry.SmoothAlpha = (fmt == 1 || fmt == 6);
+
+    u32 w, h;
+    if (TexReplace::Decode(GPU.VRAMFlat_Texture, GPU.VRAMFlat_TexPal, texparam, texpal, ReplacementScratch, w, h))
+    {
+        if (auto image = ReplacementStore.Resolve(ReplacementScratch, w, h, fmt))
+            entry.Texture = UploadReplacement(*image);
+    }
+
+    ReplacementCache.emplace(key, entry);
+    smoothAlpha = entry.SmoothAlpha;
+    return entry.Texture;
 }
 
 void GLRenderer3D::SetBetterPolygons(bool betterpolygons) noexcept
@@ -497,6 +685,7 @@ void GLRenderer3D::BuildPolygons(GLRenderer3D::RendererPolygon* polygons, int np
     u32 curtexpal = 0;
     GLuint curtexid = 0;
     u32 curtexlayer = (u32)-1;
+    bool curreplaced = false;
 
     for (int i = 0; i < npolys; i++)
     {
@@ -520,6 +709,7 @@ void GLRenderer3D::BuildPolygons(GLRenderer3D::RendererPolygon* polygons, int np
 
         if ((texparam != curtexparam) || (texpal != curtexpal))
         {
+            curreplaced = false;
             u32 textype = (texparam >> 26) & 0x7;
             if (TexEnable && (textype != 0))
             {
@@ -566,6 +756,19 @@ void GLRenderer3D::BuildPolygons(GLRenderer3D::RendererPolygon* polygons, int np
                     u32* halp;
                     Texcache.GetTexture(texparam, texpal, curtexid, curtexlayer, halp);
                     curtexlayer |= 0xFFFF0000;
+                    curreplaced = false;
+
+                    if (ReplacementStore.Active())
+                    {
+                        bool smoothAlpha = false;
+                        if (GLuint repl = LookupReplacement(texparam, texpal, smoothAlpha))
+                        {
+                            // marker values read by 3DRenderVS: sample ReplacementTexture
+                            curtexid = repl;
+                            curtexlayer = smoothAlpha ? 0x80010000 : 0x80000000;
+                            curreplaced = true;
+                        }
+                    }
                 }
             }
             else
@@ -581,6 +784,7 @@ void GLRenderer3D::BuildPolygons(GLRenderer3D::RendererPolygon* polygons, int np
 
         rp->TexID = curtexid;
         rp->TexRepeat = (poly->TexParam >> 16) & 0xF;
+        rp->Replaced = curreplaced;
 
         // assemble vertices
         if (poly->Type == 1) // line
@@ -789,6 +993,11 @@ void GLRenderer3D::SetupPolygonTexture(const RendererPolygon* poly) const
         else
             glActiveTexture(GL_TEXTURE2);
     }
+    else if (poly->Replaced)
+    {
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, poly->TexID);
+    }
     else
     {
         glActiveTexture(GL_TEXTURE0);
@@ -838,6 +1047,7 @@ int GLRenderer3D::RenderPolygonBatch(int i) const
         if (cur_rp->RenderKey != renderkey) break;
         if (cur_rp->TexID != texid) break;
         if (cur_rp->TexRepeat != texrepeat) break;
+        if (cur_rp->Replaced != rp->Replaced) break;
 
         numpolys++;
         numindices += cur_rp->NumIndices;
@@ -863,6 +1073,7 @@ int GLRenderer3D::RenderPolygonEdgeBatch(int i) const
         if (cur_rp->RenderKey != renderkey) break;
         if (cur_rp->TexID != texid) break;
         if (cur_rp->TexRepeat != texrepeat) break;
+        if (cur_rp->Replaced != rp->Replaced) break;
 
         numpolys++;
         numindices += cur_rp->NumEdgeIndices;
@@ -1278,7 +1489,9 @@ void GLRenderer3D::RenderSceneChunk(int y, int h)
 void GLRenderer3D::RenderFrame()
 {
     u8 clrBitmapDirty;
-    if (!Texcache.Update(clrBitmapDirty) && GPU3D.RenderFrameIdentical)
+    const bool vramChanged = Texcache.Update(clrBitmapDirty);
+    const bool replacementChanged = UpdateReplacementTarget(vramChanged);
+    if (!vramChanged && !replacementChanged && GPU3D.RenderFrameIdentical)
     {
         return;
     }

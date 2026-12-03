@@ -16,7 +16,10 @@
     with melonDS. If not, see http://www.gnu.org/licenses/.
 */
 
+#include <QDesktopServices>
+#include <QDir>
 #include <QFileDialog>
+#include <QUrl>
 #include <QtGlobal>
 
 #include "types.h"
@@ -24,6 +27,10 @@
 #include "Platform.h"
 #include "Config.h"
 #include "GPU.h"
+#include "NDS.h"
+#include "NDSCart.h"
+#include "TexReplace.h"
+#include "EmuInstance.h"
 #include "main.h"
 
 #include "VideoSettingsDialog.h"
@@ -48,6 +55,8 @@ void VideoSettingsDialog::setEnabled()
     ui->cbSoftwareThreaded->setEnabled(softwareRenderer);
     ui->cbxGLResolution->setEnabled(!softwareRenderer);
     ui->cbBetterPolygons->setEnabled(renderer == renderer3D_OpenGL);
+    ui->cbTextureReplace->setEnabled(renderer == renderer3D_OpenGL);
+    ui->cbTextureDump->setEnabled(renderer == renderer3D_OpenGL);
     ui->cbxComputeHiResCoords->setEnabled(renderer == renderer3D_OpenGLCompute);
 }
 
@@ -67,6 +76,8 @@ VideoSettingsDialog::VideoSettingsDialog(QWidget* parent) : QDialog(parent), ui(
     oldGLScale = cfg.GetInt("3D.GL.ScaleFactor");
     oldGLBetterPolygons = cfg.GetBool("3D.GL.BetterPolygons");
     oldHiresCoordinates = cfg.GetBool("3D.GL.HiresCoordinates");
+    oldTextureReplace = cfg.GetBool("3D.GL.TextureReplace");
+    oldTextureDump = cfg.GetBool("3D.GL.TextureDump");
 
     grp3DRenderer = new QButtonGroup(this);
     grp3DRenderer->addButton(ui->rb3DSoftware, renderer3D_Software);
@@ -107,6 +118,8 @@ VideoSettingsDialog::VideoSettingsDialog(QWidget* parent) : QDialog(parent), ui(
 
     ui->cbBetterPolygons->setChecked(oldGLBetterPolygons != 0);
     ui->cbxComputeHiResCoords->setChecked(oldHiresCoordinates != 0);
+    ui->cbTextureReplace->setChecked(oldTextureReplace);
+    ui->cbTextureDump->setChecked(oldTextureDump);
 
     if (!oldVSync)
         ui->sbVSyncInterval->setEnabled(false);
@@ -146,6 +159,8 @@ void VideoSettingsDialog::on_VideoSettingsDialog_rejected()
     cfg.SetInt("3D.GL.ScaleFactor", oldGLScale);
     cfg.SetBool("3D.GL.BetterPolygons", oldGLBetterPolygons);
     cfg.SetBool("3D.GL.HiresCoordinates", oldHiresCoordinates);
+    cfg.SetBool("3D.GL.TextureReplace", oldTextureReplace);
+    cfg.SetBool("3D.GL.TextureDump", oldTextureDump);
 
     emit updateVideoSettings(old_gl != UsesGL());
 
@@ -236,4 +251,32 @@ void VideoSettingsDialog::on_cbxComputeHiResCoords_stateChanged(int state)
     cfg.SetBool("3D.GL.HiresCoordinates", (state != 0));
 
     emit updateVideoSettings(false);
+}
+
+void VideoSettingsDialog::on_cbTextureReplace_stateChanged(int state)
+{
+    auto& cfg = emuInstance->getGlobalConfig();
+    cfg.SetBool("3D.GL.TextureReplace", (state != 0));
+
+    emit updateVideoSettings(false);
+}
+
+void VideoSettingsDialog::on_cbTextureDump_stateChanged(int state)
+{
+    auto& cfg = emuInstance->getGlobalConfig();
+    cfg.SetBool("3D.GL.TextureDump", (state != 0));
+
+    emit updateVideoSettings(false);
+}
+
+void VideoSettingsDialog::on_btnTextureFolder_clicked()
+{
+    QDir dir(QString::fromStdString(EmuInstance::textureReplacementDirectory(emuInstance->getGlobalConfig())));
+    if (melonDS::NDS* nds = emuInstance->getNDS())
+    {
+        if (auto cart = nds->GetNDSCart())
+            dir.setPath(dir.filePath(QString::fromStdString(melonDS::TexReplace::GameFolderName(cart->GetHeader().GameCode))));
+    }
+    dir.mkpath(".");
+    QDesktopServices::openUrl(QUrl::fromLocalFile(dir.absolutePath()));
 }

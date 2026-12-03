@@ -63,6 +63,33 @@
         </property>
        </widget>
       </item>
+      <item row="4" column="0">
+       <widget class="QCheckBox" name="cbTextureReplace">
+        <property name="whatsThis">
+         <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Replace 3D textures with PNG files from the texture folder (one subfolder per game code, e.g. textures/BW3P). Files are named &lt;i&gt;HASH&lt;/i&gt;_fmt&lt;i&gt;F&lt;/i&gt;_&lt;i&gt;W&lt;/i&gt;x&lt;i&gt;H&lt;/i&gt;.png and may be larger than the original.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+        </property>
+        <property name="text">
+         <string>Replace textures (HD packs)</string>
+        </property>
+       </widget>
+      </item>
+      <item row="5" column="0">
+       <widget class="QCheckBox" name="cbTextureDump">
+        <property name="whatsThis">
+         <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Save every 3D texture the game uses to the &quot;dump&quot; subfolder of the game's texture folder, named for replacement.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+        </property>
+        <property name="text">
+         <string>Dump textures</string>
+        </property>
+       </widget>
+      </item>
+      <item row="6" column="0">
+       <widget class="QPushButton" name="btnTextureFolder">
+        <property name="text">
+         <string>Open texture folder</string>
+        </property>
+       </widget>
+      </item>
      </layout>
     </widget>
    </item>

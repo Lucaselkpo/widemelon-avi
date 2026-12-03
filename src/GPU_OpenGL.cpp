@@ -339,6 +339,7 @@ void GLRenderer::SetRenderSettings(RendererSettings& settings)
     {
         auto rend3d = dynamic_cast<GLRenderer3D *>(Rend3D.get());
         rend3d->SetRenderSettings(settings.ScaleFactor, settings.BetterPolygons);
+        rend3d->SetTextureReplacement(settings.TextureReplace, settings.TextureDump, settings.TextureDirectory);
     }
 }
 

@@ -20,6 +20,7 @@
 #define GPU_H
 
 #include <memory>
+#include <string>
 
 #include "GPU2D.h"
 #include "GPU3D.h"
@@ -839,6 +840,12 @@ struct RendererSettings
 
     // "improved polygon splitting" (regular OpenGL renderer)
     bool BetterPolygons;
+
+    // high-resolution texture replacement (classic OpenGL renderer)
+    // TextureDirectory is the base folder; each game uses <base>/<game code>.
+    bool TextureReplace = false;
+    bool TextureDump = false;
+    std::string TextureDirectory;
 };
 
 class Renderer

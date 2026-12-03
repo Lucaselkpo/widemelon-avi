@@ -3,6 +3,7 @@
 uniform usampler2DArray CurTexture;
 uniform sampler2DArray Capture128Texture;
 uniform sampler2DArray Capture256Texture;
+uniform sampler2DArray ReplacementTexture;
 
 layout(std140) uniform uConfig
 {
@@ -63,8 +64,15 @@ vec4 FinalColor()
             tcol = vec4(texture(CurTexture, texcoord)) / vec4(63,63,63,31);
         else if (fPolygonAttr.z == 1)
             tcol = texture(Capture128Texture, texcoord);
-        else
+        else if (fPolygonAttr.z == 2)
             tcol = texture(Capture256Texture, texcoord);
+        else
+        {
+            tcol = texture(ReplacementTexture, vec3(fTexcoord, 0.0));
+            // DS formats other than A3I5/A5I3 have 1-bit alpha; keep crisp cut-outs
+            if (fPolygonAttr.z == 3)
+                tcol.a = (tcol.a >= 0.5) ? 1.0 : 0.0;
+        }
 
         if ((blendmode & 1) != 0)
         {

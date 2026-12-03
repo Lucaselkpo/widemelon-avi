@@ -921,7 +921,10 @@ void EmuThread::updateRenderer()
         .ScaleFactor = cfg.GetInt("3D.GL.ScaleFactor"),
         .Threaded = cfg.GetBool("3D.Soft.Threaded"),
         .HiresCoordinates = cfg.GetBool("3D.GL.HiresCoordinates"),
-        .BetterPolygons = cfg.GetBool("3D.GL.BetterPolygons")
+        .BetterPolygons = cfg.GetBool("3D.GL.BetterPolygons"),
+        .TextureReplace = EmuInstance::textureReplacementFlag(cfg, false),
+        .TextureDump = EmuInstance::textureReplacementFlag(cfg, true),
+        .TextureDirectory = EmuInstance::textureReplacementDirectory(cfg)
     };
 
     nds->GetRenderer().SetRenderSettings(settings);

@@ -22,6 +22,11 @@
 #include "GPU3D.h"
 #include "OpenGLSupport.h"
 #include "GPU3D_TexcacheOpenGL.h"
+#include "TexReplace.h"
+
+#include <string>
+#include <unordered_map>
+#include <vector>
 #include "NonStupidBitfield.h"
 
 namespace melonDS
@@ -41,6 +46,9 @@ public:
     void SetScaleFactor(int scale) noexcept;
     [[nodiscard]] bool GetBetterPolygons() const noexcept { return BetterPolygons; }
     [[nodiscard]] int GetScaleFactor() const noexcept { return ScaleFactor; }
+
+    // baseDirectory holds one folder per game code; applied on the next frame.
+    void SetTextureReplacement(bool replace, bool dump, const std::string& baseDirectory);
 
     void RenderFrame() override;
     u32* GetLine(int line) override;
@@ -67,6 +75,7 @@ private:
 
         GLuint TexID;
         u32 TexRepeat;
+        bool Replaced;
     };
 
     //GLCompositor CurGLCompositor;
@@ -74,6 +83,33 @@ private:
 
     bool TexEnable;
     TexcacheOpenGL Texcache;
+
+    // texture replacement
+    struct ReplacementEntry
+    {
+        u32 Start[3], Size[3];   // texture, 4x4 palette index data, palette
+        u64 Hash[3];
+        u32 Generation;
+        GLuint Texture;          // 0 = no replacement
+        bool SmoothAlpha;
+    };
+    struct
+    {
+        bool Replace = false, Dump = false;
+        std::string Base;
+        bool Dirty = false;
+    } ReplacementRequest;
+    TexReplace::Store ReplacementStore;
+    std::string ReplacementGame;
+    std::unordered_map<u64, ReplacementEntry> ReplacementCache;
+    std::unordered_map<const TexReplace::Image*, GLuint> ReplacementTextures;
+    std::vector<u8> ReplacementScratch;
+    u32 ReplacementGeneration = 0;
+
+    bool UpdateReplacementTarget(bool vramChanged);
+    GLuint LookupReplacement(u32 texparam, u32 texpal, bool& smoothAlpha);
+    GLuint UploadReplacement(const TexReplace::Image& image);
+    void ClearReplacements();
 
     bool BuildRenderShader(bool wbuffer);
     void UseRenderShader(bool wbuffer);

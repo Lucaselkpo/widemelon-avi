@@ -59,6 +59,10 @@ if(BUILD_TESTING)
         set_tests_properties(invalid_${bad} PROPERTIES ENVIRONMENT "WIDEMELON_VIEW_WIDTH=${bad}")
     endforeach()
 
+    add_executable(texreplace_test texreplace_test.cpp ../src/TexReplace.cpp)
+    target_include_directories(texreplace_test PRIVATE ../src)
+    add_test(NAME texreplace COMMAND texreplace_test)
+
     if(DEFINED USE_QT6)
         if(USE_QT6)
             set(QT_VERSION_MAJOR 6)

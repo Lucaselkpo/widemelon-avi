@@ -103,6 +103,13 @@ public:
     void saveEnabledWindows();
 
     Config::Table& getGlobalConfig() { return globalCfg; }
+
+    // Base folder for texture packs (one subfolder per game code):
+    // WIDEMELON_TEXTURE_DIR, else 3D.GL.TextureDirectory, else <config>/textures.
+    static std::string textureReplacementDirectory(Config::Table& cfg);
+    // 3D.GL.TextureReplace / 3D.GL.TextureDump, overridable with
+    // WIDEMELON_TEXTURE_REPLACE / WIDEMELON_TEXTURE_DUMP (0 or 1).
+    static bool textureReplacementFlag(Config::Table& cfg, bool dump);
     Config::Table& getLocalConfig() { return localCfg; }
 
     void broadcastCommand(int cmd, QVariant param = QVariant());

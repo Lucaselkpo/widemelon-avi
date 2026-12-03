@@ -69,6 +69,9 @@ private slots:
     void on_cbxGLResolution_currentIndexChanged(int idx);
     void on_cbBetterPolygons_stateChanged(int state);
     void on_cbxComputeHiResCoords_stateChanged(int state);
+    void on_cbTextureReplace_stateChanged(int state);
+    void on_cbTextureDump_stateChanged(int state);
+    void on_btnTextureFolder_clicked();
 
     void on_cbSoftwareThreaded_stateChanged(int state);
 private:
@@ -87,6 +90,8 @@ private:
     int oldSoftThreaded;
     int oldGLScale;
     int oldGLBetterPolygons;
+    bool oldTextureReplace;
+    bool oldTextureDump;
     int oldHiresCoordinates;
 };
 

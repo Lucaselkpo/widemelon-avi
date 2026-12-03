@@ -48,7 +48,12 @@ void main()
     vec2 texcoord = vec2(vTexcoord);
     int capyoffset = vPolygonAttr.y >> 16;
     int attrz = 0;
-    if (capyoffset != -1)
+    if (capyoffset == -32768 || capyoffset == -32767)
+    {
+        // replacement texture: 3 = cut-out alpha, 4 = smooth alpha (A3I5/A5I3)
+        attrz = (capyoffset == -32768) ? 3 : 4;
+    }
+    else if (capyoffset != -1)
     {
         texcoord.y += capyoffset;
         if (texwidth == 128)

@@ -23,6 +23,7 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace melonDS
 {
@@ -346,6 +347,21 @@ void Mic_Stop(void* userdata);
  * @return length in samples that was able to be read
  */
 int Mic_ReadInput(s16* data, int maxlength, void* userdata);
+
+
+// interface for texture replacement images (WideMelon)
+
+/**
+ * Loads an image file as straight-alpha RGBA8, rows top to bottom.
+ * @return true if the file was decoded
+ */
+bool LoadImageRGBA8(const std::string& path, u32& width, u32& height, std::vector<u8>& rgba);
+
+/**
+ * Writes straight-alpha RGBA8 pixels (rows top to bottom) as a PNG file.
+ * @return true if the file was written
+ */
+bool SaveImageRGBA8(const std::string& path, u32 width, u32 height, const u8* rgba);
 
 
 // interface for AAC decoding (ie. DSi DSP HLE)

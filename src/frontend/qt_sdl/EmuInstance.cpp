@@ -29,6 +29,7 @@
 #include <fstream>
 
 #include <QDateTime>
+#include <QDir>
 #include <QMessageBox>
 
 #include <zstd.h>
@@ -2279,3 +2280,34 @@ void EmuInstance::animatedROMIcon(const u8 (&data)[8][512], const u16 (&palette)
             animatedSequenceRef.push_back(i);
     }
 }
+
+std::string EmuInstance::textureReplacementDirectory(Config::Table& cfg)
+{
+    const QString env = qEnvironmentVariable("WIDEMELON_TEXTURE_DIR").trimmed();
+    if (!env.isEmpty())
+        return QDir(env).absolutePath().toStdString();
+
+    const std::string configured = cfg.GetString("3D.GL.TextureDirectory");
+    if (!configured.empty())
+        return Platform::GetLocalFilePath(configured);
+
+    return Platform::GetLocalFilePath("textures");
+}
+
+bool EmuInstance::textureReplacementFlag(Config::Table& cfg, bool dump)
+{
+    const char* envName = dump ? "WIDEMELON_TEXTURE_DUMP" : "WIDEMELON_TEXTURE_REPLACE";
+    const bool fallback = cfg.GetBool(dump ? "3D.GL.TextureDump" : "3D.GL.TextureReplace");
+    if (!qEnvironmentVariableIsSet(envName))
+        return fallback;
+
+    bool ok = false;
+    const int value = qEnvironmentVariableIntValue(envName, &ok);
+    if (!ok || (value != 0 && value != 1))
+    {
+        Platform::Log(Platform::LogLevel::Warn, "Ignoring invalid %s; expected 0 or 1\n", envName);
+        return fallback;
+    }
+    return value == 1;
+}
+
