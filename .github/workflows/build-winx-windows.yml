@@ -4,7 +4,7 @@ name: WideMelon Winx L0 MP4 Audio - Windows x64
 
 on:
   push:
-    branches: [feature/winx-l0-windows-mp4]
+    branches: [feature/winx-l0-windows-mp4, feature/winx-l0-texture-replacement]
   workflow_dispatch:
 
 permissions:
@@ -121,7 +121,7 @@ jobs:
           retention-days: 7
       - name: Package application, licenses and corresponding sources
         run: |
-          python scripts/package-native.py 1.0.4-winx-l0-mp4-audio-power8 windows-x86_64 x64-windows-static-release
+          python scripts/package-native.py 1.0.4-winx-l0-mp4-audio-power8-hdtex windows-x86_64 x64-windows-static-release
           cmake --install build/native --prefix output
           cp WINX_WINDOWS_ES.md output/LEEME_WINDOWS.md
           python - <<'PY'
@@ -162,7 +162,7 @@ jobs:
       - name: Upload Windows distribution
         uses: actions/upload-artifact@v4
         with:
-          name: WideMelon-Winx-L0-MP4-Audio-OBJ-Power8-Windows-x86_64
+          name: WideMelon-Winx-L0-MP4-Audio-OBJ-Power8-HDTex-Windows-x86_64
           path: output/
           if-no-files-found: error
           retention-days: 30
