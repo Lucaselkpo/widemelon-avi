@@ -4,7 +4,7 @@ name: WideMelon Winx L0 AVI Layers - macOS Apple Silicon
 
 on:
   push:
-    branches: [feature/winx-l0-macos-arm64, feature/winx-l0-texture-replacement]
+    branches: [feature/winx-l0-macos-arm64]
   workflow_dispatch:
 
 permissions:
